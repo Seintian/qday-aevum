@@ -17,6 +17,7 @@ dependencies = [
  "ahash",
  "hashbrown",
  "serde",
+ "serde_json",
  "tiny-keccak",
 ]
 
@@ -29,6 +30,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tiny-keccak",
+ "tokio",
 ]
 
 [[package]]
@@ -39,6 +41,7 @@ dependencies = [
  "aevum-evm",
  "axum",
  "serde",
+ "serde_json",
  "tokio",
  "tower",
  "tower-http",
