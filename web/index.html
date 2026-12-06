@@ -94,6 +94,14 @@
       <p class="subtitle">Branchless fixed-point micro-unit simulation (6 decimals, zero floating point, conservation invariant guaranteed).</p>
 
       <div class="card">
+        <div class="grid-2">
+          <label>Recipient Address (Verified Payee)
+            <input id="vest-recipient" type="text" value="0x12345678000000000000000000000000abcdef12" autocomplete="off">
+          </label>
+          <label>Expected Payee Name
+            <input id="vest-payee-name" type="text" value="Alice Treasury Ltd" autocomplete="off">
+          </label>
+        </div>
         <div class="grid-3">
           <label>Total tUSD8 (micro-units)
             <input id="vest-total" type="number" value="10000000" min="1">
@@ -139,6 +147,7 @@
         </label>
         <div class="actions">
           <button id="btn-batch-verify" type="button" class="btn-primary">Verify Batch (Adaptive SoA)</button>
+          <button id="btn-batch-clean-demo" type="button" class="btn-secondary">Load Clean Valid Batch</button>
           <button id="btn-tx-batch" type="button" class="btn-secondary">Execute Atomic Batch On-Chain (MetaMask)</button>
         </div>
         <div id="batch-result" class="result-box"></div>

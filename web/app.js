@@ -243,8 +243,8 @@ function initHandlers() {
     await sendPreparedTx(
       {
         action: "create_stream",
-        recipient: document.getElementById("cop-address").value,
-        payee_name: document.getElementById("cop-name").value,
+        recipient: document.getElementById("vest-recipient").value,
+        payee_name: document.getElementById("vest-payee-name").value,
         salt: document.getElementById("cop-salt").value,
         micro_units: Number(document.getElementById("vest-total").value),
         start_ts: Number(document.getElementById("vest-start").value),
@@ -252,6 +252,25 @@ function initHandlers() {
         end_ts: Number(document.getElementById("vest-end").value),
       },
       "vest-result"
+    );
+  });
+
+  document.getElementById("btn-batch-clean-demo").addEventListener("click", () => {
+    document.getElementById("batch-json").value = JSON.stringify(
+      [
+        {
+          address: "0x12345678000000000000000000000000abcdef12",
+          payee_name: "Alice Treasury Ltd",
+          micro_units: 500000,
+        },
+        {
+          address: "0x22223333000000000000000000000000deadbeef",
+          payee_name: "Bob Engineering Payroll",
+          micro_units: 1200000,
+        },
+      ],
+      null,
+      2
     );
   });
 

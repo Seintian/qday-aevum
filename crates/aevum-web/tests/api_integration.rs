@@ -265,3 +265,40 @@ fn rate_limiter_enforces_budget_and_recovers() {
     assert!(!limiter.check("client-a"));
     assert!(limiter.check("client-b"));
 }
+
+#[tokio::test]
+async fn rate_limit_middleware_ignores_spoofed_xff_header() {
+    let state = AppState::initialize("0x0000000000000000000000000000000000000001".to_owned());
+    let limiter = aevum_web::ratelimit::RateLimiter::new(2, std::time::Duration::from_secs(60));
+    let app = axum::Router::new()
+        .route("/api/ping", axum::routing::get(|| async { "ok" }))
+        .layer(axum::middleware::from_fn_with_state(
+            limiter,
+            aevum_web::ratelimit::rate_limit_middleware,
+        ))
+        .with_state(state);
+
+    let peer: std::net::SocketAddr = ([127, 0, 0, 1], 45_000).into();
+    let mut statuses = Vec::new();
+    for spoofed_ip in ["1.1.1.1", "2.2.2.2", "3.3.3.3"] {
+        let Ok(mut req) = Request::builder()
+            .uri("/api/ping")
+            .header("x-forwarded-for", spoofed_ip)
+            .body(Body::empty())
+        else {
+            return;
+        };
+        req.extensions_mut()
+            .insert(axum::extract::ConnectInfo(peer));
+        let Ok(resp) = app.clone().oneshot(req).await;
+        statuses.push(resp.status());
+    }
+    assert_eq!(
+        statuses,
+        vec![
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::TOO_MANY_REQUESTS
+        ]
+    );
+}
