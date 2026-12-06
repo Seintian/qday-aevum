@@ -248,10 +248,16 @@ contract AevumCoPVault {
     }
 
     function _safeTransfer(address to, uint256 value) private {
-        if (!TUSD8.transfer(to, value)) revert TransferFailed();
+        (bool ok, bytes memory ret) = address(TUSD8).call(
+            abi.encodeWithSelector(IERC20.transfer.selector, to, value)
+        );
+        if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }
 
     function _safeTransferFrom(address from, address to, uint256 value) private {
-        if (!TUSD8.transferFrom(from, to, value)) revert TransferFailed();
+        (bool ok, bytes memory ret) = address(TUSD8).call(
+            abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, value)
+        );
+        if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }
 }
