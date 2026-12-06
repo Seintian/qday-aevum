@@ -72,6 +72,8 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 1.1rem;
+  min-width: 0;
+  overflow: hidden;
 }
 .mt-1 { margin-top: 1rem; }
 
@@ -105,9 +107,16 @@ input, textarea {
   border: 1px solid var(--border);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8rem;
-  white-space: pre-wrap;
-  word-break: break-word;
   min-height: 2.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.result-box pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 .status-ok { border-color: var(--ok); color: var(--ok); }
 .status-danger { border-color: var(--danger); color: var(--danger); }
