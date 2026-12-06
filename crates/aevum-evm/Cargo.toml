@@ -1,0 +1,21 @@
+[package]
+name = "aevum-evm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Pure-Rust EVM ABI calldata encoder and lightweight JSON-RPC client for QDay Aevum Testnet."
+
+[dependencies]
+aevum-core.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny-keccak.workspace = true
+
+[lints]
+workspace = true
