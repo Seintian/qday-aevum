@@ -15,10 +15,11 @@ description: Core engineering rules and invariants for the QDay Aevum Rust works
 - **Single-Agent Synchronous Flow:** Work synchronously from a single agent perspective. Do **not** spawn subagents unless explicitly requested by the user.
 - **Token Efficiency:** Prefer syscalls, compact scripts (`scripts/check-all.sh`), and targeted file reads. Suppress verbose command output (`--quiet`, `tail`, exit codes) and inspect only the minimal diagnostic lines required.
 
-## 3. Idiomatic Rust & Architecture Invariants
+## 3. Idiomatic Rust, Hardware Adaptivity & Architecture Invariants
 - **Zero Unsafe / Zero Panics:** `unsafe_code = "forbid"`, `unwrap_used = "deny"`, `expect_used = "deny"`, `panic = "deny"`, `todo = "deny"`, `unimplemented = "deny"`, `indexing_slicing = "deny"`.
 - **Root-Cause Error Handling:** Never apply workarounds or swallow errors. Trace every failure point to its root cause, model it with explicit typed errors, and re-verify multiple times per iteration (see `.agents/skills/root-cause-audit/SKILL.md`).
-- **Advanced SE Patterns:** Architect modules around Strategy traits, Type-State pipelines (`PhantomData` state machines), Farm task parallelism, and platform-agnostic hardware-accelerated operations behind safe abstractions (see `docs/ARCHITECTURE.md`).
+- **Platform-Agnostic Hardware Adaptivity:** All modules must adapt to whatever hardware they run on using compile-time target traits (`CachePadded<T>`), runtime topology/cache discovery (`HardwareProfile::detect()`), adaptive chunk sizing/break-even dispatch (`TuningConfig`), Data-Oriented SoA layouts, branchless SWAR kernels, and empirical parameter-sweep benchmarking (see `docs/ARCHITECTURE.md`).
+- **Witness-Carrying Types (No Dead Fields):** Prefer distinct per-stage witness structs over generic `PhantomData` structs carrying dead `Option` fields.
 - **Post-Iteration Re-Modularization:** After every iteration of changes, refactor into atomic symbols and cohesive modules respecting `clippy.toml` complexity thresholds (see `.agents/skills/rust-remodularize/SKILL.md`).
 
 ## 4. Research, Third-Party Vetting & Documentation

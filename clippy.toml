@@ -2,4 +2,4 @@ cognitive-complexity-threshold = 15
 too-many-lines-threshold = 60
 too-many-arguments-threshold = 5
 type-complexity-threshold = 200
-doc-valid-idents = ["QDay", "Aevum", "tUSD8", "tQDAY", "EVM", "HKIAC", "ML-DSA-65", "ERC-4337", "ERC-8004"]
+doc-valid-idents = ["QDay", "Aevum", "AevumCoP", "CoP", "KiB", "MiB", "tUSD8", "tQDAY", "EVM", "HKIAC", "ML-DSA-65", "ERC-4337", "ERC-8004", "SoA", "SWAR", "POPCNT", "EIP-55", "EIP-1193", "Keccak-256", "Blockscout", "MetaMask", "Axum", "SwissTable"]

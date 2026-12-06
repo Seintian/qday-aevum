@@ -8,7 +8,13 @@ authors.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "Core domain primitives, type-state payment pipeline, and strategy traits for QDay Aevum."
+description = "Hardware-adaptive domain engine, SoA batch verifier, branchless kernels, and witness payment pipeline for QDay Aevum."
+
+[dependencies]
+ahash.workspace = true
+hashbrown.workspace = true
+serde.workspace = true
+tiny-keccak.workspace = true
 
 [lints]
 workspace = true

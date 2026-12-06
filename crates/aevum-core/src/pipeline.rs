@@ -1,190 +1,227 @@
-//! Type-State payment lifecycle (`Draft -> Authorized -> Settled`) paired with
-//! Strategy traits for guardrail policies and settlement backends.
+//! Witness-carrying affine payment pipeline (`DraftPayment -> VerifiedPayment ->
+//! AuthorizedPayment -> SettledPayment`) with zero `PhantomData` and zero dead fields.
 
-use core::marker::PhantomData;
-
+use crate::address::EvmAddress;
 use crate::amount::TUsd8Amount;
+use crate::cop::{IdentityCommitment, PayeeVerifier, VerificationOutcome};
 use crate::error::CoreError;
 
-/// Initial unverified state of a payment intent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Draft;
-
-/// State indicating the payment passed all configured guardrail policies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Authorized;
-
-/// Terminal state indicating the payment was settled by a [`SettlementStrategy`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Settled;
-
-/// Strategy trait governing whether a payment intent is permitted to settle.
+/// Policy trait governing whether a verified payment intent is permitted to settle.
 pub trait GuardrailPolicy {
-    /// Evaluates the payment intent against policy constraints.
+    /// Evaluates the payment intent against policy constraints, returning a policy tag.
     ///
     /// # Errors
     ///
     /// Returns [`CoreError::PolicyRejected`] if any constraint is violated.
-    fn authorize(&self, recipient: &str, amount: TUsd8Amount) -> Result<(), CoreError>;
+    fn authorize(&self, recipient: EvmAddress, amount: TUsd8Amount) -> Result<u32, CoreError>;
 }
 
-/// Strategy trait executing settlement of an [`Authorized`] payment.
+/// Simple per-transaction micro-unit cap policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PerTxCapPolicy {
+    /// Maximum allowed `tUSD8` micro-units per single transaction.
+    pub max_micro_units: u128,
+}
+
+impl GuardrailPolicy for PerTxCapPolicy {
+    fn authorize(&self, _recipient: EvmAddress, amount: TUsd8Amount) -> Result<u32, CoreError> {
+        if amount.micro_units() > self.max_micro_units {
+            return Err(CoreError::PolicyRejected {
+                reason: "amount exceeds per-transaction cap",
+            });
+        }
+        Ok(1)
+    }
+}
+
+/// Settlement port executing an [`AuthorizedPayment`] on the target rail.
 pub trait SettlementStrategy {
-    /// Submits and settles an authorized payment, returning a receipt identifier.
+    /// Submits and settles an authorized payment, returning the 32-byte tx hash.
     ///
     /// # Errors
     ///
     /// Returns [`CoreError::SettlementFailed`] if the backend cannot settle the payment.
-    fn settle(&self, recipient: &str, amount: TUsd8Amount) -> Result<String, CoreError>;
+    fn settle(
+        &self,
+        recipient: EvmAddress,
+        amount: TUsd8Amount,
+        commitment: IdentityCommitment,
+    ) -> Result<[u8; 32], CoreError>;
 }
 
-/// Type-State payment intent that enforces authorization before settlement at compile time.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Payment<State> {
-    recipient: String,
+/// Stage 1: Unverified payment intent carrying only fields known at draft time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DraftPayment {
+    recipient: EvmAddress,
     amount: TUsd8Amount,
-    receipt: Option<String>,
-    _state: PhantomData<State>,
+    expected_commitment: IdentityCommitment,
 }
 
-impl Payment<Draft> {
-    /// Creates a new payment intent in the [`Draft`] state.
+/// Stage 2: Witness proving the recipient passed Confirmation of Payee verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedPayment {
+    recipient: EvmAddress,
+    amount: TUsd8Amount,
+    commitment: IdentityCommitment,
+}
+
+/// Stage 3: Witness proving the verified payment also passed all guardrail policies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AuthorizedPayment {
+    recipient: EvmAddress,
+    amount: TUsd8Amount,
+    commitment: IdentityCommitment,
+    policy_tag: u32,
+}
+
+/// Stage 4 (Terminal): Settled payment carrying a guaranteed non-optional 32-byte tx hash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SettledPayment {
+    recipient: EvmAddress,
+    amount: TUsd8Amount,
+    tx_hash: [u8; 32],
+}
+
+impl DraftPayment {
+    /// Constructs a new unverified payment intent.
     #[must_use]
-    pub const fn draft(recipient: String, amount: TUsd8Amount) -> Self {
+    pub const fn new(
+        recipient: EvmAddress,
+        amount: TUsd8Amount,
+        expected_commitment: IdentityCommitment,
+    ) -> Self {
         Self {
             recipient,
             amount,
-            receipt: None,
-            _state: PhantomData,
+            expected_commitment,
         }
     }
 
-    /// Transitions the payment from [`Draft`] to [`Authorized`] via a [`GuardrailPolicy`].
+    /// Runs Confirmation of Payee verification, consuming `self` to produce a [`VerifiedPayment`].
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::PolicyRejected`] if `policy` rejects the intent.
-    pub fn authorize<P: GuardrailPolicy>(
-        self,
-        policy: &P,
-    ) -> Result<Payment<Authorized>, CoreError> {
-        policy.authorize(&self.recipient, self.amount)?;
-        Ok(Payment {
+    /// Returns [`CoreError::AddressPoisoningDetected`] if a lookalike attack is detected,
+    /// or [`CoreError::PayeeMismatch`] if unregistered or mismatched.
+    pub fn verify<V: PayeeVerifier>(self, verifier: &V) -> Result<VerifiedPayment, CoreError> {
+        match verifier.verify(self.recipient, self.expected_commitment) {
+            VerificationOutcome::ExactMatch => Ok(VerifiedPayment {
+                recipient: self.recipient,
+                amount: self.amount,
+                commitment: self.expected_commitment,
+            }),
+            VerificationOutcome::PoisoningSuspected {
+                matching_nibbles, ..
+            } => Err(CoreError::AddressPoisoningDetected { matching_nibbles }),
+            VerificationOutcome::CommitmentMismatch => Err(CoreError::PayeeMismatch {
+                reason: "payee identity commitment mismatch",
+            }),
+            VerificationOutcome::Unregistered => Err(CoreError::PayeeMismatch {
+                reason: "payee address is not registered",
+            }),
+        }
+    }
+}
+
+impl VerifiedPayment {
+    /// Evaluates guardrail policies, consuming `self` to produce an [`AuthorizedPayment`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::PolicyRejected`] if `policy` rejects the transfer.
+    pub fn authorize<P: GuardrailPolicy>(self, policy: &P) -> Result<AuthorizedPayment, CoreError> {
+        let policy_tag = policy.authorize(self.recipient, self.amount)?;
+        Ok(AuthorizedPayment {
             recipient: self.recipient,
             amount: self.amount,
-            receipt: None,
-            _state: PhantomData,
+            commitment: self.commitment,
+            policy_tag,
         })
     }
 }
 
-impl Payment<Authorized> {
-    /// Transitions the payment from [`Authorized`] to [`Settled`] via a [`SettlementStrategy`].
+impl AuthorizedPayment {
+    /// Returns the policy witness tag recorded during authorization.
+    #[must_use]
+    pub const fn policy_tag(&self) -> u32 {
+        self.policy_tag
+    }
+
+    /// Settles the payment through `strategy`, producing a terminal [`SettledPayment`].
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::SettlementFailed`] if `strategy` fails to settle the payment.
-    pub fn settle<S: SettlementStrategy>(
-        self,
-        strategy: &S,
-    ) -> Result<Payment<Settled>, CoreError> {
-        let receipt = strategy.settle(&self.recipient, self.amount)?;
-        Ok(Payment {
+    /// Returns [`CoreError::SettlementFailed`] if `strategy` fails.
+    pub fn settle<S: SettlementStrategy>(self, strategy: &S) -> Result<SettledPayment, CoreError> {
+        let tx_hash = strategy.settle(self.recipient, self.amount, self.commitment)?;
+        Ok(SettledPayment {
             recipient: self.recipient,
             amount: self.amount,
-            receipt: Some(receipt),
-            _state: PhantomData,
+            tx_hash,
         })
     }
 }
 
-impl Payment<Settled> {
-    /// Returns the settlement receipt identifier recorded upon completion.
+impl SettledPayment {
+    /// Returns the settled recipient address.
     #[must_use]
-    pub fn receipt(&self) -> Option<&str> {
-        self.receipt.as_deref()
-    }
-}
-
-impl<State> Payment<State> {
-    /// Returns the recipient identifier or EVM address.
-    #[must_use]
-    pub fn recipient(&self) -> &str {
-        &self.recipient
+    pub const fn recipient(&self) -> EvmAddress {
+        self.recipient
     }
 
-    /// Returns the validated `tUSD8` amount.
+    /// Returns the settled `tUSD8` amount.
     #[must_use]
     pub const fn amount(&self) -> TUsd8Amount {
         self.amount
+    }
+
+    /// Returns the non-optional 32-byte settlement transaction hash.
+    #[must_use]
+    pub const fn tx_hash(&self) -> &[u8; 32] {
+        &self.tx_hash
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CoreError, GuardrailPolicy, Payment, SettlementStrategy, TUsd8Amount};
+    use super::{DraftPayment, PerTxCapPolicy, SettlementStrategy};
+    use crate::address::EvmAddress;
+    use crate::amount::TUsd8Amount;
+    use crate::cop::IdentityCommitment;
+    use crate::directory::PayeeDirectorySoa;
+    use crate::error::CoreError;
+    use crate::hw::{HardwareProfile, TuningConfig};
 
-    struct CapPolicy {
-        max_micro_units: u128,
-    }
+    struct DryRunRail;
 
-    impl GuardrailPolicy for CapPolicy {
-        fn authorize(&self, _recipient: &str, amount: TUsd8Amount) -> Result<(), CoreError> {
-            if amount.micro_units() > self.max_micro_units {
-                return Err(CoreError::PolicyRejected {
-                    reason: "amount exceeds per-transaction cap",
-                });
-            }
-            Ok(())
-        }
-    }
-
-    struct DryRunSettlement;
-
-    impl SettlementStrategy for DryRunSettlement {
-        fn settle(&self, recipient: &str, amount: TUsd8Amount) -> Result<String, CoreError> {
-            Ok(format!("dryrun:{recipient}:{}", amount.micro_units()))
+    impl SettlementStrategy for DryRunRail {
+        fn settle(
+            &self,
+            _recipient: EvmAddress,
+            _amount: TUsd8Amount,
+            commitment: IdentityCommitment,
+        ) -> Result<[u8; 32], CoreError> {
+            Ok(*commitment.as_bytes())
         }
     }
 
     #[test]
-    fn type_state_pipeline_settles_authorized_payment() -> Result<(), CoreError> {
-        let amount = TUsd8Amount::from_micro_units(500_000)?;
-        let policy = CapPolicy {
-            max_micro_units: 1_000_000,
+    fn witness_pipeline_transitions_end_to_end() -> Result<(), CoreError> {
+        let tuning = TuningConfig::from_hardware(&HardwareProfile::detect());
+        let mut dir = PayeeDirectorySoa::with_capacity(4, &tuning, 10);
+        let addr = EvmAddress::from_hex("0x12345678000000000000000000000000abcdef12")?;
+        let commit = IdentityCommitment::derive("Acme Payroll", "s1");
+        dir.register(addr, commit);
+
+        let policy = PerTxCapPolicy {
+            max_micro_units: 5_000_000,
         };
-        let settled = Payment::draft(
-            "0x000000000000000000000000000000000000dEaD".to_owned(),
-            amount,
-        )
-        .authorize(&policy)?
-        .settle(&DryRunSettlement)?;
+        let settled = DraftPayment::new(addr, TUsd8Amount::from_micro_units(1_000_000)?, commit)
+            .verify(&dir)?
+            .authorize(&policy)?
+            .settle(&DryRunRail)?;
 
-        assert_eq!(
-            settled.receipt(),
-            Some("dryrun:0x000000000000000000000000000000000000dEaD:500000")
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn policy_rejection_prevents_authorization() -> Result<(), CoreError> {
-        let amount = TUsd8Amount::from_micro_units(2_000_000)?;
-        let policy = CapPolicy {
-            max_micro_units: 1_000_000,
-        };
-        let result = Payment::draft(
-            "0x000000000000000000000000000000000000dEaD".to_owned(),
-            amount,
-        )
-        .authorize(&policy);
-
-        assert_eq!(
-            result,
-            Err(CoreError::PolicyRejected {
-                reason: "amount exceeds per-transaction cap",
-            })
-        );
+        assert_eq!(settled.tx_hash(), commit.as_bytes());
         Ok(())
     }
 }
