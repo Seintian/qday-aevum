@@ -1,0 +1,47 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+Cargo.lock.bak
+profraw
+*.profraw
+*.profdata
+tarpaulin-report.html
+cobertura.xml
+lcov.info
+
+# Foundry / Solidity (if contracts are added alongside Rust)
+/contracts/out/
+/contracts/cache/
+/contracts/broadcast/
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystore/
+wallet*.json
+
+# SLURM / HPC outputs
+slurm-*.out
+slurm-*.err
+*.slurm.log
+
+# Editors & OS
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary & scratch artifacts
+*.tmp
+*.bak
+.cache/
