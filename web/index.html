@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AevumCoP — Confirmation of Payee &amp; Streaming Payroll on QDay Aevum</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>AevumCoP</h1>
+      <span class="badge">QDay Aevum Testnet &middot; Chain 44005 &middot; tUSD8</span>
+    </div>
+    <div class="wallet-bar">
+      <span id="hw-summary" class="meta">Detecting host hardware...</span>
+      <button id="connect-wallet-btn" type="button" class="btn-primary">Connect Wallet</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="cop" type="button">1. Confirmation of Payee &amp; Escrow</button>
+      <button class="tab" data-tab="vesting" type="button">2. Streaming Payroll &amp; Vesting</button>
+      <button class="tab" data-tab="batch" type="button">3. Parallel Batch Payroll</button>
+    </nav>
+
+    <section id="panel-cop" class="panel active">
+      <h2>Confirmation of Payee &amp; Address-Poisoning Guard</h2>
+      <p class="subtitle">Verify recipient identity commitments in constant time and detect lookalike address-poisoning before locking tUSD8 on Aevum Testnet.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Verify Payee</h3>
+          <label>Recipient Address
+            <input id="cop-address" type="text" value="0x12345678ffffffffffffffffffffffffabcdef12" autocomplete="off">
+          </label>
+          <label>Expected Payee Name
+            <input id="cop-name" type="text" value="Alice Treasury Ltd" autocomplete="off">
+          </label>
+          <label>Commitment Salt
+            <input id="cop-salt" type="text" value="qday-2026" autocomplete="off">
+          </label>
+          <div class="actions">
+            <button id="btn-cop-verify" type="button" class="btn-primary">Verify Payee</button>
+            <button id="btn-cop-valid-demo" type="button" class="btn-secondary">Load Valid Contact</button>
+            <button id="btn-cop-poison-demo" type="button" class="btn-secondary">Load Spoofed Lookalike</button>
+          </div>
+          <div id="cop-result" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h3>Register Payee Commitment</h3>
+          <label>Payee Address
+            <input id="reg-address" type="text" placeholder="0x..." autocomplete="off">
+          </label>
+          <label>Legal / Display Name
+            <input id="reg-name" type="text" placeholder="Acme Vendor Inc" autocomplete="off">
+          </label>
+          <label>Salt
+            <input id="reg-salt" type="text" value="qday-2026" autocomplete="off">
+          </label>
+          <div class="actions">
+            <button id="btn-cop-register" type="button" class="btn-primary">Register in SoA Directory</button>
+          </div>
+          <div id="reg-result" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-vesting" class="panel">
+      <h2>Deterministic Cliff &amp; Linear Streaming Payroll (tUSD8)</h2>
+      <p class="subtitle">Branchless fixed-point micro-unit simulation (6 decimals, zero floating point, conservation invariant guaranteed).</p>
+
+      <div class="card">
+        <div class="grid-3">
+          <label>Total tUSD8 (micro-units)
+            <input id="vest-total" type="number" value="10000000" min="1">
+          </label>
+          <label>Start Timestamp (s)
+            <input id="vest-start" type="number" value="1000" min="0">
+          </label>
+          <label>Cliff Timestamp (s)
+            <input id="vest-cliff" type="number" value="1250" min="0">
+          </label>
+          <label>End Timestamp (s)
+            <input id="vest-end" type="number" value="2000" min="1">
+          </label>
+          <label>Evaluation Time (s)
+            <input id="vest-now" type="number" value="1500" min="0">
+          </label>
+          <label>Already Claimed (micro-units)
+            <input id="vest-claimed" type="number" value="0" min="0">
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btn-vest-sim" type="button" class="btn-primary">Simulate Vesting</button>
+        </div>
+        <div id="vest-result" class="result-box"></div>
+      </div>
+    </section>
+
+    <section id="panel-batch" class="panel">
+      <h2>Hardware-Adaptive Parallel Batch Payroll Verification</h2>
+      <p class="subtitle">Runs Structure-of-Arrays verification across cache-padded worker slices before atomic on-chain settlement.</p>
+
+      <div class="card">
+        <label>Per-Transaction Cap (micro-units)
+          <input id="batch-cap" type="number" value="2000000" min="1">
+        </label>
+        <label>Batch Manifest (JSON array of rows)
+          <textarea id="batch-json" rows="7">[
+  {"address": "0x12345678000000000000000000000000abcdef12", "payee_name": "Alice Treasury Ltd", "micro_units": 500000},
+  {"address": "0x22223333000000000000000000000000deadbeef", "payee_name": "Bob Engineering Payroll", "micro_units": 1200000},
+  {"address": "0x12345678ffffffffffffffffffffffffabcdef12", "payee_name": "Alice Treasury Ltd", "micro_units": 500000}
+]</textarea>
+        </label>
+        <div class="actions">
+          <button id="btn-batch-verify" type="button" class="btn-primary">Verify Batch (Adaptive SoA)</button>
+        </div>
+        <div id="batch-result" class="result-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

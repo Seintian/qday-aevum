@@ -8,10 +8,11 @@ authors.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "CLI entrypoint for QDay Aevum stablecoin payment workflows."
+description = "CLI entrypoint, hardware profiler, and empirical parameter-sweep benchmarker for QDay Aevum."
 
 [dependencies]
 aevum-core.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
