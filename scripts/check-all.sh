@@ -44,9 +44,9 @@ fi
 
 if [[ "$mode" == "--full" ]]; then
   if has_cargo_subcmd deny; then
-    run_step "cargo deny" cargo deny check --offline || echo "[WARN] cargo deny offline check skipped (no cached DB)"
+    run_step "cargo deny" cargo deny check
   fi
   if has_cargo_subcmd audit; then
-    run_step "cargo audit" cargo audit --no-fetch || echo "[WARN] cargo audit offline check skipped (no cached DB)"
+    run_step "cargo audit" cargo audit
   fi
 fi
