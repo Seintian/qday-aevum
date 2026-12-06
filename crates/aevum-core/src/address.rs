@@ -5,18 +5,8 @@ use core::fmt;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tiny_keccak::{Hasher, Keccak};
 
-use crate::branchless::{decode_hex_fixed, pack_edge_key};
+use crate::branchless::{decode_hex_fixed, nibble_to_hex, pack_edge_key};
 use crate::error::CoreError;
-
-/// Branchless conversion of a 4-bit nibble (`0..=15`) to ASCII hex byte.
-#[inline]
-const fn nibble_to_hex(nibble: u8, uppercase: bool) -> u8 {
-    let n = nibble & 0x0f;
-    let is_alpha = if n >= 10 { 1_u8 } else { 0_u8 };
-    let alpha_mask = 0_u8.wrapping_sub(is_alpha);
-    let base_alpha = if uppercase { b'A' - 10 } else { b'a' - 10 };
-    (b'0' + n) & !alpha_mask | (base_alpha + n) & alpha_mask
-}
 
 /// Validated 20-byte EVM address (`Parse, Don't Validate`).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

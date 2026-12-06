@@ -35,16 +35,10 @@ fn push_usize(buf: &mut Vec<u8>, val: usize) {
     push_u64(buf, u64::try_from(val).unwrap_or(u64::MAX));
 }
 
-/// Formats raw calldata bytes as a `0x`-prefixed lowercase hex string.
+/// Formats raw calldata bytes as a `0x`-prefixed lowercase hex string without `core::fmt`.
 #[must_use]
 pub fn to_hex_prefixed(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(2 + bytes.len() * 2);
-    out.push_str("0x");
-    for &b in bytes {
-        use core::fmt::Write;
-        let _ = write!(out, "{b:02x}");
-    }
-    out
+    aevum_core::branchless::encode_hex_prefixed(bytes)
 }
 
 /// Encodes ERC-20 `approve(address,uint256)` for `tUSD8`.

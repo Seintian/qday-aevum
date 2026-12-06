@@ -1,5 +1,30 @@
-//! Branchless SWAR primitives, constant-time byte comparisons, and overflow-safe
-//! branchless vesting arithmetic.
+//! Branchless SWAR primitives, constant-time byte comparisons, zero-alloc hex
+//! encoding, and overflow-safe branchless vesting arithmetic.
+
+/// Branchless conversion of a 4-bit nibble (`0..=15`) to an ASCII hex byte.
+#[inline]
+#[must_use]
+pub const fn nibble_to_hex(nibble: u8, uppercase: bool) -> u8 {
+    let n = nibble & 0x0f;
+    let is_alpha = if n >= 10 { 1_u8 } else { 0_u8 };
+    let alpha_mask = 0_u8.wrapping_sub(is_alpha);
+    let base_alpha = if uppercase { b'A' - 10 } else { b'a' - 10 };
+    ((b'0' + n) & !alpha_mask) | ((base_alpha + n) & alpha_mask)
+}
+
+/// Encodes `bytes` as `0x`-prefixed lowercase hex without `core::fmt` dispatch overhead.
+#[must_use]
+pub fn encode_hex_prefixed(bytes: &[u8]) -> String {
+    let mut raw = Vec::with_capacity(2 + bytes.len() * 2);
+    raw.push(b'0');
+    raw.push(b'x');
+    for &b in bytes {
+        raw.push(nibble_to_hex(b >> 4, false));
+        raw.push(nibble_to_hex(b & 0x0f, false));
+    }
+    // Every pushed byte is guaranteed ASCII ('0'-'9', 'a'-'f', 'x').
+    String::from_utf8(raw).unwrap_or_default()
+}
 
 /// Decodes a single ASCII hex byte into `(nibble_value, is_valid_flag)` without
 /// data-dependent branches.
@@ -99,7 +124,7 @@ pub const fn vested_micro_units_branchless(
         return 0;
     }
 
-    // Clamp `now` into [start, end] via cmov/csel.
+    // Branchless clamp into [start, end] (lowers to cmov/csel).
     let clamped = if now < start {
         start
     } else if now > end {
@@ -111,8 +136,6 @@ pub const fn vested_micro_units_branchless(
     let elapsed = (clamped - start) as u128;
     let dur = duration as u128;
 
-    // Overflow-safe (total * elapsed) / dur:
-    // If direct product fits in u128, use it; otherwise decompose total = q*dur + r.
     let raw_vested = if let Some(prod) = total.checked_mul(elapsed) {
         prod / dur
     } else {
@@ -131,8 +154,8 @@ pub const fn vested_micro_units_branchless(
 #[cfg(test)]
 mod tests {
     use super::{
-        ascii_to_nibble, ct_eq_32, decode_hex_fixed, matching_edge_nibbles, pack_edge_key,
-        vested_micro_units_branchless,
+        ascii_to_nibble, ct_eq_32, decode_hex_fixed, encode_hex_prefixed, matching_edge_nibbles,
+        nibble_to_hex, pack_edge_key, vested_micro_units_branchless,
     };
 
     #[test]
@@ -149,44 +172,96 @@ mod tests {
     }
 
     #[test]
-    fn swar_edge_nibble_counter_detects_poisoning() {
-        let victim = decode_hex_fixed::<20>(b"12345678000000000000000000000000abcdef12");
-        let poison = decode_hex_fixed::<20>(b"12345678ffffffffffffffffffffffffabcdef12");
-        let random = decode_hex_fixed::<20>(b"9999999900000000000000000000000000000000");
-
-        let (Some(v), Some(p), Some(r)) = (victim, poison, random) else {
-            return;
-        };
-        assert_eq!(
-            matching_edge_nibbles(pack_edge_key(&v), pack_edge_key(&p)),
-            16
-        );
-        assert_eq!(
-            matching_edge_nibbles(pack_edge_key(&v), pack_edge_key(&r)),
-            0
-        );
-    }
-
-    #[test]
-    fn ct_eq_32_distinguishes_single_bit_flip() {
-        let a = [0xAA_u8; 32];
-        let mut b = a;
-        assert!(ct_eq_32(&a, &b));
-        if let Some(last) = b.last_mut() {
-            *last ^= 0x01;
+    fn nibble_and_encode_hex_cover_all_values() {
+        for n in 0_u8..16 {
+            let lo = nibble_to_hex(n, false);
+            let hi = nibble_to_hex(n, true);
+            assert_eq!(ascii_to_nibble(lo), (n, 1));
+            assert_eq!(ascii_to_nibble(hi), (n, 1));
         }
-        assert!(!ct_eq_32(&a, &b));
+        assert_eq!(encode_hex_prefixed(&[0x00, 0xab, 0xff]), "0x00abff");
+        assert_eq!(encode_hex_prefixed(&[]), "0x");
     }
 
     #[test]
-    fn branchless_vesting_handles_cliff_and_u128_max() {
+    fn decode_hex_fixed_rejects_every_malformed_shape() {
+        assert_eq!(decode_hex_fixed::<2>(b""), None);
+        assert_eq!(decode_hex_fixed::<2>(b"abc"), None);
+        assert_eq!(decode_hex_fixed::<2>(b"abcde"), None);
+        assert_eq!(decode_hex_fixed::<2>(b"g000"), None);
+        assert_eq!(decode_hex_fixed::<2>(b"0g00"), None);
+        assert_eq!(decode_hex_fixed::<2>(b"AbCd"), Some([0xab, 0xcd]));
+    }
+
+    #[test]
+    fn swar_edge_nibble_counter_covers_0_through_16() {
+        let base = 0x0123_4567_89ab_cdef_u64;
+        for changed in 0_u32..=16 {
+            let mut mutated = base;
+            for nib in 0..changed {
+                mutated ^= 1_u64 << (nib * 4);
+            }
+            assert_eq!(matching_edge_nibbles(base, mutated), 16 - changed);
+        }
+        let v = decode_hex_fixed::<20>(b"12345678000000000000000000000000abcdef12");
+        let p = decode_hex_fixed::<20>(b"12345678ffffffffffffffffffffffffabcdef12");
+        if let (Some(va), Some(pa)) = (v, p) {
+            assert_eq!(
+                matching_edge_nibbles(pack_edge_key(&va), pack_edge_key(&pa)),
+                16
+            );
+        }
+    }
+
+    #[test]
+    fn ct_eq_32_detects_every_single_bit_flip_across_all_256_bits() {
+        let a = [0x5A_u8; 32];
+        assert!(ct_eq_32(&a, &a));
+        for byte_idx in 0..32 {
+            for bit in 0..8_u8 {
+                let mut b = a;
+                if let Some(slot) = b.get_mut(byte_idx) {
+                    *slot ^= 1_u8 << bit;
+                }
+                assert!(!ct_eq_32(&a, &b));
+            }
+        }
+    }
+
+    #[test]
+    fn branchless_vesting_covers_all_boundaries_and_overflow() {
+        // Zero duration returns 0 safely
+        assert_eq!(vested_micro_units_branchless(1_000, 100, 100, 100, 100), 0);
+        // Zero total returns 0
+        assert_eq!(vested_micro_units_branchless(0, 100, 150, 200, 200), 0);
+        // Before start, at start, pre-cliff, exact cliff, mid, exact end, post-end
+        assert_eq!(vested_micro_units_branchless(1_000, 100, 150, 200, 50), 0);
+        assert_eq!(vested_micro_units_branchless(1_000, 100, 150, 200, 100), 0);
         assert_eq!(vested_micro_units_branchless(1_000, 100, 150, 200, 149), 0);
         assert_eq!(
             vested_micro_units_branchless(1_000, 100, 150, 200, 150),
             500
         );
         assert_eq!(
-            vested_micro_units_branchless(1_000, 100, 150, 200, 250),
+            vested_micro_units_branchless(1_000, 100, 150, 200, 175),
+            750
+        );
+        assert_eq!(
+            vested_micro_units_branchless(1_000, 100, 150, 200, 200),
+            1_000
+        );
+        assert_eq!(
+            vested_micro_units_branchless(1_000, 100, 150, 200, 999),
+            1_000
+        );
+        // Cliff == start (immediate linear) & cliff == end (all-or-nothing)
+        assert_eq!(
+            vested_micro_units_branchless(1_000, 100, 100, 200, 125),
+            250
+        );
+        assert_eq!(vested_micro_units_branchless(1_000, 100, 200, 200, 199), 0);
+        assert_eq!(
+            vested_micro_units_branchless(1_000, 100, 200, 200, 200),
             1_000
         );
         // Overflow-safe check near u128::MAX

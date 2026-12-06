@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tiny_keccak::{Hasher, Keccak};
 
 use crate::address::EvmAddress;
-use crate::branchless::{ct_eq_32, decode_hex_fixed};
+use crate::branchless::{ct_eq_32, decode_hex_fixed, encode_hex_prefixed};
 use crate::error::CoreError;
 
 /// 32-byte Keccak-256 identity commitment (`Keccak256(normalized_name ":" salt)`).
@@ -14,15 +14,22 @@ use crate::error::CoreError;
 pub struct IdentityCommitment([u8; 32]);
 
 impl IdentityCommitment {
-    /// Derives a deterministic commitment from a payee display name and salt.
-    ///
-    /// Normalizes the name by trimming whitespace and lowercasing ASCII characters
-    /// before hashing, avoiding PII leakage on-chain.
+    /// Derives a deterministic commitment from a payee display name and salt
+    /// with **zero heap allocations** by streaming ASCII-lowercased bytes through
+    /// a fixed 64-byte stack buffer into Keccak-256.
     #[must_use]
     pub fn derive(payee_name: &str, salt: &str) -> Self {
-        let normalized = payee_name.trim().to_ascii_lowercase();
         let mut keccak = Keccak::v256();
-        keccak.update(normalized.as_bytes());
+        let mut stack_buf = [0_u8; 64];
+        let trimmed = payee_name.trim().as_bytes();
+        for chunk in trimmed.chunks(64) {
+            for (dst, &src) in stack_buf.iter_mut().zip(chunk.iter()) {
+                *dst = src.to_ascii_lowercase();
+            }
+            if let Some(filled) = stack_buf.get(..chunk.len()) {
+                keccak.update(filled);
+            }
+        }
         keccak.update(b":");
         keccak.update(salt.trim().as_bytes());
         let mut out = [0_u8; 32];
@@ -64,16 +71,10 @@ impl IdentityCommitment {
         ct_eq_32(&self.0, &other.0)
     }
 
-    /// Formats the commitment as a `0x`-prefixed lowercase hex string.
+    /// Formats the commitment as a `0x`-prefixed lowercase hex string without `core::fmt`.
     #[must_use]
     pub fn to_hex(&self) -> String {
-        let mut s = String::with_capacity(66);
-        s.push_str("0x");
-        for byte in self.0 {
-            use core::fmt::Write;
-            let _ = write!(s, "{byte:02x}");
-        }
-        s
+        encode_hex_prefixed(&self.0)
     }
 }
 

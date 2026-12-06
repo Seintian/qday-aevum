@@ -18,21 +18,23 @@ use crate::hw::TuningConfig;
 pub struct CacheLineBloom {
     words: Vec<u64>,
     words_per_block: usize,
-    num_blocks: usize,
+    block_mask: usize,
+    bit_mask: usize,
 }
 
 impl CacheLineBloom {
     /// Creates a Bloom filter sized for `expected_items` using `block_bytes` per block.
     #[must_use]
     pub fn with_capacity(expected_items: usize, block_bytes: usize) -> Self {
-        let words_per_block = (block_bytes / 8).clamp(4, 16);
+        let words_per_block = (block_bytes / 8).next_power_of_two().clamp(4, 16);
         let bits_per_block = words_per_block * 64;
         let needed_bits = expected_items.saturating_mul(10).max(bits_per_block);
         let num_blocks = needed_bits.div_ceil(bits_per_block).next_power_of_two();
         Self {
             words: vec![0_u64; num_blocks * words_per_block],
             words_per_block,
-            num_blocks,
+            block_mask: num_blocks - 1,
+            bit_mask: bits_per_block - 1,
         }
     }
 
@@ -68,17 +70,17 @@ impl CacheLineBloom {
         (h1, h2 | 1)
     }
 
-    /// Inserts a 20-byte address into its single local cache-line block.
+    /// Inserts a 20-byte address into its single local cache-line block using
+    /// division-free bitwise masking.
     pub fn insert(&mut self, addr: &[u8; 20]) {
         let (h1, h2) = Self::hashes(addr);
-        let block_idx = usize::try_from(h1).unwrap_or(0) & (self.num_blocks - 1);
+        let block_idx = usize::try_from(h1).unwrap_or(0) & self.block_mask;
         let base = block_idx * self.words_per_block;
-        let bit_count = self.words_per_block * 64;
 
         for k in 0_u64..4 {
             let bit_pos =
-                usize::try_from(h1.wrapping_add(k.wrapping_mul(h2))).unwrap_or(0) % bit_count;
-            let word_idx = base + (bit_pos / 64);
+                usize::try_from(h1.wrapping_add(k.wrapping_mul(h2))).unwrap_or(0) & self.bit_mask;
+            let word_idx = base + (bit_pos >> 6);
             let mask = 1_u64 << (bit_pos & 63);
             if let Some(word) = self.words.get_mut(word_idx) {
                 *word |= mask;
@@ -87,27 +89,23 @@ impl CacheLineBloom {
     }
 
     /// Returns `false` if the address is definitely absent; `true` if possibly present.
+    /// Uses division-free bitwise masking and accumulates all 4 bit checks branchlessly.
     #[inline]
     #[must_use]
     pub fn might_contain(&self, addr: &[u8; 20]) -> bool {
         let (h1, h2) = Self::hashes(addr);
-        let block_idx = usize::try_from(h1).unwrap_or(0) & (self.num_blocks - 1);
+        let block_idx = usize::try_from(h1).unwrap_or(0) & self.block_mask;
         let base = block_idx * self.words_per_block;
-        let bit_count = self.words_per_block * 64;
+        let mut present = 1_u64;
 
         for k in 0_u64..4 {
             let bit_pos =
-                usize::try_from(h1.wrapping_add(k.wrapping_mul(h2))).unwrap_or(0) % bit_count;
-            let word_idx = base + (bit_pos / 64);
-            let mask = 1_u64 << (bit_pos & 63);
-            let Some(&word) = self.words.get(word_idx) else {
-                return false;
-            };
-            if (word & mask) == 0 {
-                return false;
-            }
+                usize::try_from(h1.wrapping_add(k.wrapping_mul(h2))).unwrap_or(0) & self.bit_mask;
+            let word_idx = base + (bit_pos >> 6);
+            let word = self.words.get(word_idx).copied().unwrap_or(0);
+            present &= (word >> (bit_pos & 63)) & 1;
         }
-        true
+        present == 1
     }
 }
 
