@@ -1,0 +1,12 @@
+services:
+  aevum-cop:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      BIND_ADDR: "0.0.0.0:8080"
+      WEB_DIR: "/srv/aevum/web"
+      AEVUM_VAULT_ADDRESS: "${AEVUM_VAULT_ADDRESS:-0x0000000000000000000000000000000000000000}"
+    restart: unless-stopped
