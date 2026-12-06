@@ -124,6 +124,19 @@ fn bloom_has_zero_false_negatives_and_directory_updates_in_place() -> Result<(),
         VerificationOutcome::CommitmentMismatch
     );
     assert_eq!(dir.verify(addr, c_new), VerificationOutcome::ExactMatch);
+
+    // Dynamic Bloom auto-growth beyond initial capacity preserves 0 false negatives
+    for idx in 0_u32..120 {
+        let mut raw = [0_u8; 20];
+        for (dst, &src) in raw.iter_mut().zip(idx.to_be_bytes().iter()) {
+            *dst = src;
+        }
+        let a = EvmAddress::from_bytes(raw);
+        let c = IdentityCommitment::derive("Growth Contact", &idx.to_string());
+        dir.register(a, c);
+        assert_eq!(dir.verify(a, c), VerificationOutcome::ExactMatch);
+    }
+    assert_eq!(dir.verify(addr, c_new), VerificationOutcome::ExactMatch);
     Ok(())
 }
 

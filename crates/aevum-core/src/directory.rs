@@ -118,6 +118,8 @@ pub struct PayeeDirectorySoa {
     commitments: Vec<[u8; 32]>,
     exact_index: HashMap<[u8; 20], u32, RandomState>,
     bloom: CacheLineBloom,
+    bloom_capacity: usize,
+    bloom_block_bytes: usize,
     poisoning_nibble_threshold: u32,
 }
 
@@ -132,17 +134,23 @@ impl PayeeDirectorySoa {
         tuning: &TuningConfig,
         poisoning_nibble_threshold: u32,
     ) -> Self {
+        let bloom_capacity = expected_items.max(16);
         Self {
             addresses: Vec::with_capacity(expected_items),
             edge_keys: Vec::with_capacity(expected_items),
             commitments: Vec::with_capacity(expected_items),
             exact_index: HashMap::with_capacity_and_hasher(expected_items, RandomState::new()),
-            bloom: CacheLineBloom::with_capacity(expected_items, tuning.bloom_block_bytes),
+            bloom: CacheLineBloom::with_capacity(bloom_capacity, tuning.bloom_block_bytes),
+            bloom_capacity,
+            bloom_block_bytes: tuning.bloom_block_bytes,
             poisoning_nibble_threshold: poisoning_nibble_threshold.clamp(6, 16),
         }
     }
 
     /// Registers or updates a payee's cryptographic identity commitment.
+    ///
+    /// Automatically doubles and rebuilds the cache-line Bloom filter when capacity
+    /// is exceeded so negative-lookup false-positive rates stay low at any scale.
     pub fn register(&mut self, address: EvmAddress, commitment: IdentityCommitment) {
         let raw = *address.as_bytes();
         if let Some(&idx) = self.exact_index.get(&raw) {
@@ -159,7 +167,18 @@ impl PayeeDirectorySoa {
         self.edge_keys.push(address.edge_key());
         self.commitments.push(*commitment.as_bytes());
         self.exact_index.insert(raw, idx);
-        self.bloom.insert(&raw);
+
+        if self.addresses.len() > self.bloom_capacity {
+            let new_cap = self.bloom_capacity.saturating_mul(2);
+            let mut rebuilt = CacheLineBloom::with_capacity(new_cap, self.bloom_block_bytes);
+            for addr in &self.addresses {
+                rebuilt.insert(addr);
+            }
+            self.bloom = rebuilt;
+            self.bloom_capacity = new_cap;
+        } else {
+            self.bloom.insert(&raw);
+        }
     }
 
     /// Returns the number of registered payees.
