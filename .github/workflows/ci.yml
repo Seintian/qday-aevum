@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@main
+
+      - name: Install Cargo quality tools
+        run: cargo binstall --no-confirm cargo-nextest cargo-machete cargo-audit cargo-deny
+
+      - name: Formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (strict workspace lints)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests (nextest + doctests)
+        run: |
+          cargo nextest run --workspace --no-fail-fast
+          cargo test --workspace --doc
+
+      - name: Rustdoc
+        run: cargo doc --workspace --no-deps
+
+      - name: Unused dependencies (cargo-machete)
+        run: cargo machete
+
+      - name: License & dependency policy (cargo-deny)
+        run: cargo deny check
+
+      - name: Security advisories (cargo-audit)
+        run: cargo audit

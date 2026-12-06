@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+msg_file="${1:?missing commit message file}"
+subject="$(head -n 1 "$msg_file")"
+
+# Allow merge / revert commits
+if [[ "$subject" =~ ^(Merge|Revert)\  ]]; then
+  exit 0
+fi
+
+pattern='^(feat|fix|refactor|docs|test|perf|build|ci|chore)(\([a-z0-9._/-]+\))?(!)?: .{3,68}$'
+if [[ ! "$subject" =~ $pattern ]]; then
+  echo "ERROR: Commit subject must follow Conventional Commits (<= 72 chars):" >&2
+  echo "  <type>(<scope>): <imperative summary>" >&2
+  echo "  Got: $subject" >&2
+  exit 1
+fi
+
+if [[ "$subject" =~ \.$ ]]; then
+  echo "ERROR: Commit subject must not end with a trailing period." >&2
+  exit 1
+fi
