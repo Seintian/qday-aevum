@@ -43,7 +43,7 @@ SCENES = [
         "kind": "shot",
         "shot": "shots/02-cop-register.png",
         "title": "Private Payee Verification Without Exposing Names",
-        "badge": "Registered on QDay Aevum",
+        "badge": "Payee: Seintian Treasury (0x354C...Ef82)",
         "narration": (
             "To make payments verifiable without putting private names on a public blockchain, "
             "recipients register a cryptographic commitment tied to their wallet. "
@@ -55,7 +55,7 @@ SCENES = [
         "kind": "shot",
         "shot": "shots/03-escrow-prepare.png",
         "title": "Guarded tUSD8 Escrow on Chain 44005",
-        "badge": "On-Chain Safety Check",
+        "badge": "Escrow → Seintian Treasury • Chain 44005",
         "narration": (
             "Once a payee is verified, AevumCoP prepares the tUSD8 escrow transaction directly for MetaMask "
             "on QDay Aevum Testnet. Even on-chain, the smart contract double-checks the payee's identity "
@@ -79,7 +79,7 @@ SCENES = [
         "kind": "shot",
         "shot": "shots/05-batch.png",
         "title": "All-or-Nothing Batch Payroll",
-        "badge": "Zero Partial Mistakes",
+        "badge": "Verified: Seintian Treasury + Alice • Spoof Blocked",
         "narration": (
             "Paying a whole team at once? AevumCoP screens every row in the payroll batch before settlement, "
             "approving verified wallets like Seintian Treasury while catching spoofed rows automatically. "
