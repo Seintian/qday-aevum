@@ -73,5 +73,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify Docker image builds cleanly
-        run: docker build -t aevum-cop:ci .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build hardened Distroless image (with GHA layer cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: aevum-cop:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

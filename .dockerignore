@@ -1,9 +1,12 @@
+# Exclude everything not required for building crates/ + serving web/
+# so edits to docs, contracts, scripts, or agent configs never bust Docker cache.
+*
+!Cargo.toml
+!Cargo.lock
+!crates/
+!web/
 target/
+**/target/
 .git/
-contracts/out/
-contracts/cache/
-contracts/broadcast/
 .env
 .env.*
-slurm-*.out
-slurm-*.err

@@ -63,10 +63,10 @@ Runs `forge test`, deploys `contracts/src/AevumCoPVault.sol` wired to canonical 
 ## 5. Technology Stack & Benchmarks
 - **Backend & Core:** Rust (Edition 2024, `unsafe_code = "forbid"`, `unwrap_used = "deny"`), Axum, Tokio, Tower-HTTP, Hashbrown + AHash, Tiny-Keccak, Reqwest (`rustls-tls`).
 - **Smart Contracts:** Solidity `0.8.28`, Foundry (`forge`, `cast`, `anvil`), Blockscout verification.
-- **Frontend & Container:** Zero-framework XSS-proof HTML/CSS/JS (strict CSP, zero `innerHTML`), multi-stage non-root `Dockerfile`.
+- **Frontend & Container:** Zero-framework XSS-proof HTML/CSS/JS (strict CSP, zero `innerHTML`), 4-stage `cargo-chef` + BuildKit cache + static `musl` + `gcr.io/distroless/static-debian12:nonroot` (**13 MB**, zero shell/`curl`/`apt`, CIS-hardened `read_only` + `cap_drop: ALL` + `no-new-privileges`, built-in `--healthcheck`).
 - **Empirical Throughput (x86_64, 10 CPUs, 32 KiB L1d):**
-  - `10,000` branchless SoA vesting streams: **186 µs** (~18.6 ns/stream)
-  - `10,000` SoA CoP + policy batch rows: **382 µs** (~38.2 ns/row)
+  - `10,000` branchless SoA vesting streams: **156 µs** (~15.6 ns/stream)
+  - `10,000` SoA CoP + policy batch rows: **372 µs** (~37.2 ns/row)
 
 ## 6. Documentation & License
 - [HACKATHON_CONTEXT.md](docs/HACKATHON_CONTEXT.md) | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [CARGO_TOOLING.md](docs/CARGO_TOOLING.md) | [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
