@@ -6,7 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if command -v gitleaks >/dev/null 2>&1; then
+if command -v betterleaks >/dev/null 2>&1; then
+  betterleaks git --staged --no-banner --redact
+  printf '[PASS] betterleaks (staged)\n'
+elif [ -x "$HOME/.local/bin/betterleaks" ]; then
+  "$HOME/.local/bin/betterleaks" git --staged --no-banner --redact
+  printf '[PASS] betterleaks (staged)\n'
+elif command -v gitleaks >/dev/null 2>&1; then
   gitleaks protect --staged --no-banner --redact
   printf '[PASS] gitleaks (staged)\n'
 fi
