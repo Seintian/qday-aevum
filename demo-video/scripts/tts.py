@@ -1,98 +1,99 @@
 #!/usr/bin/env python3
-"""Generates neural voiceover MP3s via edge-tts and writes exact frame-synced src/timeline.json."""
+"""Generates natural conversational voiceover MP3s via edge-tts and writes src/timeline.json."""
 
 import asyncio
 import json
 import math
 import pathlib
+import shutil
 import subprocess
 import edge_tts
 
-VOICE = "en-US-AndrewNeural"
+VOICE = "en-US-BrianMultilingualNeural"
 FPS = 30
-PAD_SECONDS = 0.7
+PAD_SECONDS = 0.65
 
 SCENES = [
     {
         "id": "intro",
         "kind": "intro",
         "title": "AevumCoP",
-        "subtitle": "Confirmation of Payee, Guarded Escrow & Streaming Payroll on QDay Aevum",
-        "badge": "QDay Aevum Builder Challenge #1 • Chain ID 44005 • tUSD8",
+        "subtitle": "Safer Stablecoin Payments & Programmable Payroll on QDay Aevum",
+        "badge": "QDay Aevum Builder Challenge #1 • Chain 44005 • tUSD8",
         "narration": (
-            "Welcome to AevumCoP, a hardware-adaptive Confirmation of Payee, guarded escrow, "
-            "and streaming payroll platform built in safe Rust and Solidity for the QDay Aevum Testnet."
+            "Sending stablecoins has one scary flaw: type one wrong character, or paste a spoofed address, "
+            "and your money is gone for good. AevumCoP fixes that on QDay Aevum by bringing banking-style "
+            "Confirmation of Payee together with guarded escrow and programmable payroll."
         ),
     },
     {
         "id": "cop-poison",
         "kind": "shot",
         "shot": "shots/01-cop-poison.png",
-        "title": "Stopping Address-Poisoning Attacks in Under 1 Microsecond",
-        "badge": "SWAR Packed u64 Edge Keys • 16/16 Lookalike Nibbles Blocked",
+        "title": "Catching Address-Poisoning Before You Send",
+        "badge": "Instant Lookalike Warning",
         "narration": (
-            "Stablecoin transfers are irreversible. Address-poisoning attacks spoof the visible "
-            "first and last bytes of a trusted contact. Here, AevumCoP packs address edges into "
-            "L1-cache-dense 64-bit keys and catches a 16-of-16 lookalike spoof in under one microsecond."
+            "Attackers often send fake transactions from lookalike wallets that share the exact same "
+            "first and last characters as a real contact. When someone pastes that spoofed address here, "
+            "AevumCoP flags it right away and tells you which real contact is being impersonated."
         ),
     },
     {
-        "id": "cop-valid",
+        "id": "cop-register",
         "kind": "shot",
-        "shot": "shots/02-cop-valid.png",
-        "title": "Constant-Time Confirmation of Payee Verification",
-        "badge": "Zero-Alloc Keccak-256 • Constant-Time ct_eq_32",
+        "shot": "shots/02-cop-register.png",
+        "title": "Private Payee Verification Without Exposing Names",
+        "badge": "Registered on QDay Aevum",
         "narration": (
-            "When paying a legitimate registered recipient, AevumCoP derives the payee's cryptographic "
-            "identity commitment through a zero-allocation stack buffer and verifies it in constant time "
-            "before any funds move."
+            "To make payments verifiable without putting private names on a public blockchain, "
+            "recipients register a cryptographic commitment tied to their wallet. "
+            "Here, we register our MetaMask wallet as Seintian Treasury in one click."
         ),
     },
     {
         "id": "escrow-prepare",
         "kind": "shot",
         "shot": "shots/03-escrow-prepare.png",
-        "title": "Verified tUSD8 On-Chain Escrow on QDay Aevum",
-        "badge": "Pure-Rust ABI Encoder • MetaMask EIP-1193 • Chain 0xABE5",
+        "title": "Guarded tUSD8 Escrow on Chain 44005",
+        "badge": "On-Chain Safety Check",
         "narration": (
-            "Our Rust backend prepares verified ERC-20 approve and guarded escrow calldata for "
-            "tUSD8 on Chain 44005. On-chain, AevumCoPVault reverts if the recipient's commitment "
-            "does not match, protecting payers from irreversible loss."
+            "Once a payee is verified, AevumCoP prepares the tUSD8 escrow transaction directly for MetaMask "
+            "on QDay Aevum Testnet. Even on-chain, the smart contract double-checks the payee's identity "
+            "and refuses the transfer if anything doesn't match."
         ),
     },
     {
         "id": "vesting",
         "kind": "shot",
         "shot": "shots/04-vesting.png",
-        "title": "Deterministic Cliff & Linear Streaming Payroll",
-        "badge": "Branchless Fixed-Point u128 • 15.6 ns / Stream",
+        "title": "Streaming Payroll With Built-In Cliff & Safety",
+        "badge": "Fair Contractor Payouts",
         "narration": (
-            "For contractor payroll, AevumCoP provides deterministic cliff and linear vesting streams "
-            "in tUSD8. Branchless fixed-point math guarantees exact conservation of funds—every micro-unit "
-            "is either vested to the payee or safely refundable on revocation."
+            "For ongoing contractor payroll, teams can stream tUSD8 over time with a cliff and end date. "
+            "Workers can claim what they have earned at any moment, and if a contract ever ends early, "
+            "everything already earned stays protected while only the unvested remainder returns to the employer."
         ),
     },
     {
         "id": "batch",
         "kind": "shot",
         "shot": "shots/05-batch.png",
-        "title": "Hardware-Adaptive Parallel Batch Payroll",
-        "badge": "Data-Oriented SoA • Cache-Padded Parallelism • Atomic Rollback",
+        "title": "All-or-Nothing Batch Payroll",
+        "badge": "Zero Partial Mistakes",
         "narration": (
-            "Before executing multi-recipient payroll, our Structure-of-Arrays verifier audits every row "
-            "for CoP compliance and spending caps in microseconds. On-chain, batchGuardedPay is fully atomic: "
-            "if even one recipient is spoofed, the entire batch safely reverts."
+            "Paying a whole team at once? AevumCoP screens every row in the payroll batch before settlement, "
+            "approving verified wallets like Seintian Treasury while catching spoofed rows automatically. "
+            "On-chain, batch payouts are atomic—if a single recipient fails verification, no funds leave your wallet."
         ),
     },
     {
         "id": "outro",
         "kind": "outro",
-        "title": "Engineered for Safety, Speed & Zero Attack Surface",
+        "title": "Ready to Run Anywhere on QDay Aevum",
         "badge": "Open Source Apache-2.0 • github.com/Seintian/qday-aevum",
         "narration": (
-            "Built with zero unsafe Rust, zero unwraps, 47 automated tests plus 256 Foundry fuzz runs, "
-            "156 microseconds for ten thousand vesting streams, and a 13 megabyte read-only Distroless "
-            "container. Explore AevumCoP on GitHub."
+            "AevumCoP is open source under Apache 2.0, fully tested end to end, and packaged in a tiny "
+            "ready-to-run Docker container. Check out the repo on GitHub and try safer tUSD8 payments on QDay Aevum."
         ),
     },
 ]
@@ -117,13 +118,15 @@ def probe_duration(path: pathlib.Path) -> float:
 
 async def main() -> None:
     audio_dir = pathlib.Path("public/audio")
+    if audio_dir.exists():
+        shutil.rmtree(audio_dir)
     audio_dir.mkdir(parents=True, exist_ok=True)
     timeline = []
 
     for idx, scene in enumerate(SCENES, start=1):
         fname = f"{idx:02d}-{scene['id']}.mp3"
         out_path = audio_dir / fname
-        comm = edge_tts.Communicate(scene["narration"], VOICE, rate="+4%")
+        comm = edge_tts.Communicate(scene["narration"], VOICE, rate="+0%")
         await comm.save(str(out_path))
         dur = probe_duration(out_path)
         frames = math.ceil((dur + PAD_SECONDS) * FPS)

@@ -20,12 +20,12 @@ const IntroScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const titleIn = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
-  const cardsIn = spring({ frame: frame - 18, fps, config: { damping: 15, stiffness: 110 } });
+  const cardsIn = spring({ frame: frame - 16, fps, config: { damping: 15, stiffness: 110 } });
 
   const pillars = [
-    ["Confirmation of Payee", "Constant-time Keccak-256 + SWAR lookalike guard"],
-    ["Streaming & Batch Payroll", "Branchless fixed-point tUSD8 cliff vesting + atomic batch"],
-    ["Hardware-Adaptive Rust", "Zero unsafe, SoA cache locality, 13 MB Distroless"],
+    ["Confirmation of Payee", "Verify who you are paying before funds leave your wallet"],
+    ["Guarded tUSD8 Escrow", "On-chain safety checks stop spoofed or mistyped transfers"],
+    ["Streaming & Batch Payroll", "Fair cliff vesting and atomic multi-recipient payouts"],
   ];
 
   return (
@@ -117,7 +117,7 @@ const ShotScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const enter = spring({ frame, fps, config: { damping: 16, stiffness: 120 } });
-  const zoom = interpolate(frame, [0, scene.frames], [1.0, 1.045], {
+  const zoom = interpolate(frame, [0, scene.frames], [1.0, 1.035], {
     extrapolateRight: "clamp",
   });
   const fadeOut = interpolate(frame, [scene.frames - 12, scene.frames], [1, 0], {
@@ -131,7 +131,7 @@ const ShotScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
         background: BG,
         color: "#e6ecff",
         fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-        padding: "36px 56px 110px 56px",
+        padding: "36px 72px 135px 72px",
         opacity: fadeOut,
       }}
     >
@@ -140,20 +140,20 @@ const ShotScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: 20,
-          transform: `translateY(${interpolate(enter, [0, 1], [-20, 0])}px)`,
+          marginBottom: 22,
+          transform: `translateY(${interpolate(enter, [0, 1], [-18, 0])}px)`,
           opacity: interpolate(enter, [0, 1], [0, 1]),
         }}
       >
-        <div style={{ fontSize: 36, fontWeight: 750 }}>{scene.title}</div>
+        <div style={{ fontSize: 38, fontWeight: 750 }}>{scene.title}</div>
         <div
           style={{
-            padding: "8px 18px",
+            padding: "8px 20px",
             borderRadius: 999,
             background: "rgba(34, 197, 94, 0.14)",
             border: "1px solid #22c55e",
             color: "#86efac",
-            fontSize: 19,
+            fontSize: 20,
             fontWeight: 600,
           }}
         >
@@ -164,11 +164,15 @@ const ShotScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
       <div
         style={{
           flex: 1,
-          borderRadius: 18,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          borderRadius: 20,
           overflow: "hidden",
-          border: "1px solid #304578",
+          border: "1px solid #2c4070",
           boxShadow: "0 28px 80px rgba(0, 0, 0, 0.65)",
-          background: "#0b1020",
+          background: "#0d1428",
+          padding: 24,
           transform: `scale(${interpolate(enter, [0, 1], [0.96, 1])})`,
           opacity: interpolate(enter, [0, 1], [0, 1]),
         }}
@@ -177,11 +181,11 @@ const ShotScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
           <Img
             src={staticFile(scene.shot)}
             style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
+              maxWidth: "100%",
+              maxHeight: "100%",
+              objectFit: "contain",
+              borderRadius: 12,
               transform: `scale(${zoom})`,
-              transformOrigin: "center top",
             }}
           />
         ) : null}
@@ -195,11 +199,11 @@ const OutroScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
   const { fps } = useVideoConfig();
   const enter = spring({ frame, fps, config: { damping: 14, stiffness: 110 } });
 
-  const metrics = [
-    ["156 µs", "10,000 Vesting Streams (15.6 ns/op)"],
-    ["372 µs", "10,000 SoA CoP Batch Rows (37.2 ns/op)"],
-    ["13 MB", "Hardened Distroless Static musl Image"],
-    ["0 unsafe", "47 Automated Tests + 256 Foundry Fuzz Runs"],
+  const highlights = [
+    ["Anti-Poisoning", "Catches lookalike spoof wallets instantly"],
+    ["Guarded Escrow", "On-chain payee verification before funds move"],
+    ["Fair Payroll", "Linear cliff streams & all-or-nothing batch runs"],
+    ["1-Command Docker", "13 MB hardened image, ready to run anywhere"],
   ];
 
   return (
@@ -235,7 +239,7 @@ const OutroScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
           opacity: interpolate(enter, [0, 1], [0, 1]),
         }}
       >
-        {metrics.map(([val, lbl]) => (
+        {highlights.map(([val, lbl]) => (
           <div
             key={val}
             style={{
@@ -245,8 +249,8 @@ const OutroScene: React.FC<{ scene: SceneDef }> = ({ scene }) => {
               border: "1px solid #2e4274",
             }}
           >
-            <div style={{ fontSize: 52, fontWeight: 800, color: "#22c55e" }}>{val}</div>
-            <div style={{ fontSize: 24, color: "#c2d2f6", marginTop: 6 }}>{lbl}</div>
+            <div style={{ fontSize: 42, fontWeight: 800, color: "#22c55e" }}>{val}</div>
+            <div style={{ fontSize: 24, color: "#c2d2f6", marginTop: 8 }}>{lbl}</div>
           </div>
         ))}
       </div>
