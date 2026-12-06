@@ -82,6 +82,7 @@ pub fn build_router(state: AppState, web_dir: &str) -> Router {
     Router::new()
         .route("/api/health", get(routes::health))
         .route("/api/network", get(routes::network))
+        .route("/api/rpc/status", get(routes::rpc_status))
         .route("/api/hardware", get(routes::hardware))
         .route("/api/cop/register", post(routes::cop_register))
         .route("/api/cop/verify", post(routes::cop_verify))

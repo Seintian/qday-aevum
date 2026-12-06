@@ -10,7 +10,7 @@
   <header class="topbar">
     <div class="brand">
       <h1>AevumCoP</h1>
-      <span class="badge">QDay Aevum Testnet &middot; Chain 44005 &middot; tUSD8</span>
+      <span id="rpc-badge" class="badge">QDay Aevum Testnet &middot; Chain 44005 &middot; tUSD8</span>
     </div>
     <div class="wallet-bar">
       <span id="hw-summary" class="meta">Detecting host hardware...</span>
@@ -65,6 +65,26 @@
           </div>
           <div id="reg-result" class="result-box"></div>
         </div>
+      </div>
+
+      <div class="card mt-1">
+        <h3>On-Chain tUSD8 Guarded Escrow Settlement (MetaMask &rarr; Aevum Testnet 44005)</h3>
+        <div class="grid-3">
+          <label>Amount (tUSD8 micro-units, 6 dec)
+            <input id="tx-amount" type="number" value="1000000" min="1">
+          </label>
+          <label>Escrow Expiry (seconds from now)
+            <input id="tx-expiry-offset" type="number" value="3600" min="60">
+          </label>
+          <label>Action Flow
+            <input type="text" value="Approve tUSD8 -> Lock CoP Escrow" readonly>
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btn-tx-approve" type="button" class="btn-secondary">1. Approve tUSD8</button>
+          <button id="btn-tx-escrow" type="button" class="btn-primary">2. Create CoP-Guarded Escrow</button>
+        </div>
+        <div id="tx-result" class="result-box"></div>
       </div>
     </section>
 

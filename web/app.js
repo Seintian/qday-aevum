@@ -43,6 +43,23 @@ async function loadHardwareSummary() {
   }
 }
 
+let connectedAccount = null;
+let explorerBaseUrl = "https://explorer-test.qday.info";
+
+async function loadRpcStatus() {
+  const badge = document.getElementById("rpc-badge");
+  try {
+    const resp = await fetch("/api/rpc/status");
+    const json = await resp.json();
+    if (json.connected && json.block_number !== null) {
+      badge.textContent =
+        "QDay Aevum Testnet | Chain " + json.chain_id + " | Block #" + json.block_number + " | tUSD8";
+    }
+  } catch (_err) {
+    // Keep default badge text cleanly
+  }
+}
+
 async function connectWallet() {
   const btn = document.getElementById("connect-wallet-btn");
   if (!window.ethereum) {
@@ -52,6 +69,9 @@ async function connectWallet() {
   try {
     const netResp = await fetch("/api/network");
     const net = await netResp.json();
+    if (typeof net.explorer_url === "string" && net.explorer_url.startsWith("https://")) {
+      explorerBaseUrl = net.explorer_url;
+    }
     const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
     try {
       await window.ethereum.request({
@@ -73,11 +93,54 @@ async function connectWallet() {
       });
     }
     if (accounts && accounts.length > 0) {
-      const acc = String(accounts[0]);
-      btn.textContent = acc.slice(0, 6) + "..." + acc.slice(-4);
+      connectedAccount = String(accounts[0]);
+      btn.textContent = connectedAccount.slice(0, 6) + "..." + connectedAccount.slice(-4);
     }
   } catch (_err) {
     btn.textContent = "Wallet Rejected";
+  }
+}
+
+async function sendPreparedTx(payload) {
+  const out = document.getElementById("tx-result");
+  const res = await postJson("/api/tx/prepare", payload);
+  if (!res.ok) {
+    setResult(out, JSON.stringify(res.data, null, 2), "status-danger");
+    return;
+  }
+  if (!window.ethereum || !connectedAccount) {
+    setResult(
+      out,
+      "Prepared verified calldata (connect MetaMask to broadcast on Aevum Testnet 44005):\n" +
+        JSON.stringify(res.data, null, 2),
+      "status-warn"
+    );
+    return;
+  }
+  try {
+    const txHash = await window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{ from: connectedAccount, to: res.data.to, data: res.data.data }],
+    });
+    const hashStr = String(txHash);
+    out.classList.remove("status-danger", "status-warn");
+    out.classList.add("status-ok");
+    out.replaceChildren();
+    const label = document.createElement("div");
+    label.textContent = "Broadcasted on QDay Aevum Testnet: ";
+    if (/^0x[0-9a-fA-F]{64}$/.test(hashStr)) {
+      const link = document.createElement("a");
+      link.setAttribute("href", explorerBaseUrl + "/tx/" + hashStr);
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer");
+      link.textContent = hashStr;
+      label.appendChild(link);
+    } else {
+      label.textContent += hashStr;
+    }
+    out.appendChild(label);
+  } catch (err) {
+    setResult(out, "Transaction rejected or failed: " + String(err && err.message ? err.message : err), "status-danger");
   }
 }
 
@@ -165,10 +228,30 @@ function initHandlers() {
     const cls = res.ok && res.data.report.rejected_count === 0 ? "status-ok" : "status-warn";
     setResult(out, JSON.stringify(res.data, null, 2), res.ok ? cls : "status-danger");
   });
+  document.getElementById("btn-tx-approve").addEventListener("click", async () => {
+    await sendPreparedTx({
+      action: "approve_tusd8",
+      micro_units: Number(document.getElementById("tx-amount").value),
+    });
+  });
+
+  document.getElementById("btn-tx-escrow").addEventListener("click", async () => {
+    const offset = Number(document.getElementById("tx-expiry-offset").value) || 3600;
+    const expiryTs = Math.floor(Date.now() / 1000) + offset;
+    await sendPreparedTx({
+      action: "create_guarded_payment",
+      recipient: document.getElementById("cop-address").value,
+      payee_name: document.getElementById("cop-name").value,
+      salt: document.getElementById("cop-salt").value,
+      micro_units: Number(document.getElementById("tx-amount").value),
+      expiry_ts: expiryTs,
+    });
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initHandlers();
   loadHardwareSummary();
+  loadRpcStatus();
 });

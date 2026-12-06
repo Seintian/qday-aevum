@@ -7,7 +7,7 @@ use aevum_core::{
     PayeeVerifier, PayrollBatchSoa, PerTxCapPolicy, TUsd8Amount, TuningConfig, VerificationOutcome,
     VestingSchedule, verify_batch_adaptive,
 };
-use aevum_evm::abi;
+use aevum_evm::{AevumRpcClient, abi};
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -90,6 +90,48 @@ pub async fn network(State(state): State<AppState>) -> Json<NetworkResponse> {
         tusd8_decimals: net.tusd8_decimals,
         vault_address: state.vault_address,
     })
+}
+
+/// Live QDay Aevum Testnet RPC connectivity snapshot for `GET /api/rpc/status`.
+#[derive(Debug, Serialize)]
+pub struct RpcStatusResponse {
+    /// Whether the live Aevum Testnet RPC responded cleanly.
+    pub connected: bool,
+    /// Target RPC URL.
+    pub rpc_url: &'static str,
+    /// Chain ID reported by `eth_chainId` when reachable.
+    pub chain_id: Option<u64>,
+    /// Latest block height reported by `eth_blockNumber` when reachable.
+    pub block_number: Option<u64>,
+}
+
+/// `GET /api/rpc/status` — queries live `eth_chainId` and `eth_blockNumber` on Aevum Testnet.
+pub async fn rpc_status() -> Json<RpcStatusResponse> {
+    let net = AevumNetwork::testnet();
+    let Ok(client) = AevumRpcClient::new(net.rpc_url.to_owned()) else {
+        return Json(RpcStatusResponse {
+            connected: false,
+            rpc_url: net.rpc_url,
+            chain_id: None,
+            block_number: None,
+        });
+    };
+
+    let (chain_res, block_res) = tokio::join!(client.chain_id(), client.block_number());
+    match (chain_res, block_res) {
+        (Ok(chain_id), Ok(block_number)) => Json(RpcStatusResponse {
+            connected: true,
+            rpc_url: net.rpc_url,
+            chain_id: Some(chain_id),
+            block_number: Some(block_number),
+        }),
+        _ => Json(RpcStatusResponse {
+            connected: false,
+            rpc_url: net.rpc_url,
+            chain_id: None,
+            block_number: None,
+        }),
+    }
 }
 
 /// Response for `GET /api/hardware`.
