@@ -3,7 +3,7 @@
 FROM rust:1-slim-bookworm AS builder
 WORKDIR /app
 
-COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 
 RUN cargo build --release -p aevum-web -p aevum-cli
