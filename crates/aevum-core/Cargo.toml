@@ -16,5 +16,8 @@ hashbrown.workspace = true
 serde.workspace = true
 tiny-keccak.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true
