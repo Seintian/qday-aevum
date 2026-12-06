@@ -335,8 +335,8 @@ pub async fn batch_verify(
 pub enum TxPrepareRequest {
     /// Prepare `tUSD8.approve(vault, amount)`.
     ApproveTusd8 {
-        /// Amount in micro-units.
-        micro_units: u128,
+        /// Amount in micro-units (`1_000_000` = 1 tUSD8).
+        micro_units: u64,
     },
     /// Prepare `AevumCoPVault.createGuardedPayment(...)`.
     CreateGuardedPayment {
@@ -346,8 +346,8 @@ pub enum TxPrepareRequest {
         payee_name: String,
         /// Optional salt.
         salt: Option<String>,
-        /// Amount in micro-units.
-        micro_units: u128,
+        /// Amount in micro-units (`1_000_000` = 1 tUSD8).
+        micro_units: u64,
         /// Expiry UNIX timestamp.
         expiry_ts: u64,
     },
@@ -379,7 +379,7 @@ pub async fn tx_prepare(
 
     match req {
         TxPrepareRequest::ApproveTusd8 { micro_units } => {
-            let amount = TUsd8Amount::from_micro_units(micro_units)
+            let amount = TUsd8Amount::from_micro_units(u128::from(micro_units))
                 .map_err(|e| bad_request(e.to_string()))?;
             let data = abi::encode_erc20_approve(vault, amount);
             Ok(Json(TxPrepareResponse {
@@ -396,7 +396,7 @@ pub async fn tx_prepare(
             expiry_ts,
         } => {
             let addr = EvmAddress::from_hex(&recipient).map_err(|e| bad_request(e.to_string()))?;
-            let amount = TUsd8Amount::from_micro_units(micro_units)
+            let amount = TUsd8Amount::from_micro_units(u128::from(micro_units))
                 .map_err(|e| bad_request(e.to_string()))?;
             let name = payee_name.trim();
             let salt_str = salt.as_deref().unwrap_or("qday-2026").trim();
@@ -460,5 +460,23 @@ mod tests {
         };
         let Ok(resp) = app.oneshot(req).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn tx_prepare_encodes_approve_calldata() {
+        let state = AppState::initialize("0x0000000000000000000000000000000000000001".to_owned());
+        let app = build_router(state, "web");
+        let Ok(req) = Request::builder()
+            .method("POST")
+            .uri("/api/tx/prepare")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                r#"{"action":"approve_tusd8","micro_units":1500000}"#,
+            ))
+        else {
+            return;
+        };
+        let Ok(resp) = app.oneshot(req).await;
+        assert_eq!(resp.status(), StatusCode::OK);
     }
 }
