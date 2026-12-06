@@ -1,0 +1,7 @@
+[alias]
+xcheck = "clippy --workspace --all-targets -- -D warnings"
+xdoc = "doc --workspace --no-deps"
+xtest = "test --workspace"
+
+[net]
+retry = 3
