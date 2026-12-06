@@ -210,17 +210,42 @@ async fn payroll_simulate_and_batch_verify_cover_all_paths() {
 }
 
 #[tokio::test]
-async fn tx_prepare_covers_guarded_payment_and_invalid_vault() {
+async fn tx_prepare_enforces_cop_defense_in_depth_and_full_abi_actions() {
     let vault = "0x0000000000000000000000000000000000000001";
-    let (st, tx) = send(
+
+    // Verified recipient succeeds for guarded payment, stream, register, and batch
+    for payload in [
+        r#"{"action":"register_payee","payee_name":"Alice Treasury Ltd"}"#,
+        r#"{"action":"create_guarded_payment","recipient":"0x12345678000000000000000000000000abcdef12","payee_name":"Alice Treasury Ltd","micro_units":1000000,"expiry_ts":9999999999}"#,
+        r#"{"action":"create_stream","recipient":"0x12345678000000000000000000000000abcdef12","payee_name":"Alice Treasury Ltd","micro_units":5000000,"start_ts":1000,"cliff_ts":1250,"end_ts":2000}"#,
+        r#"{"action":"batch_guarded_pay","rows":[{"address":"0x12345678000000000000000000000000abcdef12","payee_name":"Alice Treasury Ltd","micro_units":500000}]}"#,
+    ] {
+        let (st, tx) = send(
+            test_app(vault),
+            Method::POST,
+            "/api/tx/prepare",
+            Some(payload),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(tx.get("chain_id_hex"), Some(&json!("0xABE5")));
+    }
+
+    // Spoofed lookalike recipient is blocked at BFF before returning calldata
+    let (st, err) = send(
         test_app(vault),
         Method::POST,
         "/api/tx/prepare",
-        Some(r#"{"action":"create_guarded_payment","recipient":"0x12345678000000000000000000000000abcdef12","payee_name":"Alice Treasury Ltd","micro_units":1000000,"expiry_ts":9999999999}"#),
+        Some(r#"{"action":"create_guarded_payment","recipient":"0x12345678ffffffffffffffffffffffffabcdef12","payee_name":"Alice Treasury Ltd","micro_units":1000000,"expiry_ts":9999999999}"#),
     )
     .await;
-    assert_eq!(st, StatusCode::OK);
-    assert_eq!(tx.get("chain_id_hex"), Some(&json!("0xABE5")));
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert!(
+        err.get("error")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .contains("address-poisoning")
+    );
 
     let (st, _) = send(
         test_app("invalid-vault"),
@@ -230,4 +255,13 @@ async fn tx_prepare_covers_guarded_payment_and_invalid_vault() {
     )
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[test]
+fn rate_limiter_enforces_budget_and_recovers() {
+    let limiter = aevum_web::ratelimit::RateLimiter::new(2, std::time::Duration::from_secs(60));
+    assert!(limiter.check("client-a"));
+    assert!(limiter.check("client-a"));
+    assert!(!limiter.check("client-a"));
+    assert!(limiter.check("client-b"));
 }

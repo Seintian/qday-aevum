@@ -1,19 +1,24 @@
 //! Secure Axum BFF router, input-validated REST endpoints, and strict HTTP
 //! security headers for AevumCoP.
 
+pub mod ratelimit;
 pub mod routes;
 
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use aevum_core::{
     EvmAddress, HardwareProfile, IdentityCommitment, PayeeDirectorySoa, TuningConfig,
 };
 use axum::Router;
 use axum::http::header::{self, HeaderValue};
+use axum::middleware;
 use axum::routing::{get, post};
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
+
+use crate::ratelimit::{RateLimiter, rate_limit_middleware};
 
 /// Shared immutable/lock-guarded application state for the Axum server.
 #[derive(Debug, Clone)]
@@ -79,6 +84,8 @@ pub fn build_router(state: AppState, web_dir: &str) -> Router {
          frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
     );
 
+    let limiter = RateLimiter::new(120, Duration::from_secs(60));
+
     Router::new()
         .route("/api/health", get(routes::health))
         .route("/api/network", get(routes::network))
@@ -90,6 +97,10 @@ pub fn build_router(state: AppState, web_dir: &str) -> Router {
         .route("/api/batch/verify", post(routes::batch_verify))
         .route("/api/tx/prepare", post(routes::tx_prepare))
         .fallback_service(ServeDir::new(web_dir))
+        .layer(middleware::from_fn_with_state(
+            limiter,
+            rate_limit_middleware,
+        ))
         .layer(RequestBodyLimitLayer::new(512 * 1024))
         .layer(SetResponseHeaderLayer::overriding(
             header::CONTENT_SECURITY_POLICY,

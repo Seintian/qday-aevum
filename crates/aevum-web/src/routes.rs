@@ -380,7 +380,14 @@ pub enum TxPrepareRequest {
         /// Amount in micro-units (`1_000_000` = 1 tUSD8).
         micro_units: u64,
     },
-    /// Prepare `AevumCoPVault.createGuardedPayment(...)`.
+    /// Prepare `AevumCoPVault.registerPayee(commitment, handleHash)`.
+    RegisterPayee {
+        /// Payee display name.
+        payee_name: String,
+        /// Optional salt.
+        salt: Option<String>,
+    },
+    /// Prepare `AevumCoPVault.createGuardedPayment(...)` (defense-in-depth CoP checked).
     CreateGuardedPayment {
         /// Recipient EVM address.
         recipient: String,
@@ -393,6 +400,41 @@ pub enum TxPrepareRequest {
         /// Expiry UNIX timestamp.
         expiry_ts: u64,
     },
+    /// Prepare `AevumCoPVault.createStream(...)` (defense-in-depth CoP checked).
+    CreateStream {
+        /// Verified payee EVM address.
+        recipient: String,
+        /// Payee display name.
+        payee_name: String,
+        /// Optional salt.
+        salt: Option<String>,
+        /// Total stream amount in micro-units.
+        micro_units: u64,
+        /// Stream start UNIX timestamp.
+        start_ts: u64,
+        /// Cliff UNIX timestamp.
+        cliff_ts: u64,
+        /// Stream end UNIX timestamp.
+        end_ts: u64,
+    },
+    /// Prepare `AevumCoPVault.batchGuardedPay(...)` (all rows CoP-verified before encoding).
+    BatchGuardedPay {
+        /// Verified payroll rows to settle atomically.
+        rows: Vec<BatchTxRow>,
+    },
+}
+
+/// Single row inside `TxPrepareRequest::BatchGuardedPay`.
+#[derive(Debug, Deserialize)]
+pub struct BatchTxRow {
+    /// Recipient EVM address.
+    pub address: String,
+    /// Payee display name.
+    pub payee_name: String,
+    /// Optional salt.
+    pub salt: Option<String>,
+    /// Amount in `tUSD8` micro-units.
+    pub micro_units: u64,
 }
 
 /// Unsigned transaction payload returned to the browser wallet for EIP-1193 signing.
@@ -406,11 +448,145 @@ pub struct TxPrepareResponse {
     pub chain_id_hex: &'static str,
 }
 
+fn validate_commitment(
+    payee_name: &str,
+    salt: Option<&str>,
+) -> Result<IdentityCommitment, (StatusCode, Json<ApiError>)> {
+    let name = payee_name.trim();
+    let salt_str = salt.unwrap_or("qday-2026").trim();
+    if name.is_empty() || name.len() > MAX_NAME_LEN || salt_str.len() > MAX_SALT_LEN {
+        return Err(bad_request("invalid payee name or salt"));
+    }
+    Ok(IdentityCommitment::derive(name, salt_str))
+}
+
+fn enforce_cop_verified(
+    state: &AppState,
+    addr: EvmAddress,
+    commitment: IdentityCommitment,
+) -> Result<(), (StatusCode, Json<ApiError>)> {
+    let outcome = {
+        let dir = state.directory.read().map_err(|_| internal_error())?;
+        dir.verify(addr, commitment)
+    };
+    match outcome {
+        VerificationOutcome::ExactMatch => Ok(()),
+        VerificationOutcome::PoisoningSuspected {
+            lookalike_of,
+            matching_nibbles,
+        } => Err(bad_request(format!(
+            "blocked: address-poisoning lookalike of {lookalike_of} ({matching_nibbles}/16 edge nibbles match)"
+        ))),
+        VerificationOutcome::CommitmentMismatch => Err(bad_request(
+            "blocked: payee identity commitment does not match registered address",
+        )),
+        VerificationOutcome::Unregistered => Err(bad_request(
+            "blocked: recipient is not registered in the CoP directory",
+        )),
+    }
+}
+
+fn prepare_batch_calldata(
+    state: &AppState,
+    vault: EvmAddress,
+    rows: &[BatchTxRow],
+) -> Result<TxPrepareResponse, (StatusCode, Json<ApiError>)> {
+    if rows.is_empty() || rows.len() > 256 {
+        return Err(bad_request("on-chain batch size must be between 1 and 256"));
+    }
+    let mut addrs = Vec::with_capacity(rows.len());
+    let mut amts = Vec::with_capacity(rows.len());
+    let mut commits = Vec::with_capacity(rows.len());
+
+    for row in rows {
+        let addr = EvmAddress::from_hex(&row.address).map_err(|e| bad_request(e.to_string()))?;
+        let amt = TUsd8Amount::from_micro_units(u128::from(row.micro_units))
+            .map_err(|e| bad_request(e.to_string()))?;
+        let commit = validate_commitment(&row.payee_name, row.salt.as_deref())?;
+        enforce_cop_verified(state, addr, commit)?;
+        addrs.push(addr);
+        amts.push(amt);
+        commits.push(commit);
+    }
+
+    let data = abi::encode_batch_guarded_pay(&addrs, &amts, &commits)
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(TxPrepareResponse {
+        to: vault.to_checksum_string(),
+        data: abi::to_hex_prefixed(&data),
+        chain_id_hex: "0xABE5",
+    })
+}
+
+struct StreamTxInput<'a> {
+    recipient: &'a str,
+    payee_name: &'a str,
+    salt: Option<&'a str>,
+    micro_units: u64,
+    start_ts: u64,
+    cliff_ts: u64,
+    end_ts: u64,
+}
+
+fn prepare_stream_calldata(
+    state: &AppState,
+    vault: EvmAddress,
+    input: &StreamTxInput<'_>,
+) -> Result<TxPrepareResponse, (StatusCode, Json<ApiError>)> {
+    let addr = EvmAddress::from_hex(input.recipient).map_err(|e| bad_request(e.to_string()))?;
+    let amount = TUsd8Amount::from_micro_units(u128::from(input.micro_units))
+        .map_err(|e| bad_request(e.to_string()))?;
+    let _ = VestingSchedule::new(amount, input.start_ts, input.cliff_ts, input.end_ts)
+        .map_err(|e| bad_request(e.to_string()))?;
+    let commitment = validate_commitment(input.payee_name, input.salt)?;
+    enforce_cop_verified(state, addr, commitment)?;
+    let data = abi::encode_create_stream(&abi::CreateStreamParams {
+        payee: addr,
+        total: amount,
+        expected_commitment: commitment,
+        start_ts: input.start_ts,
+        cliff_ts: input.cliff_ts,
+        end_ts: input.end_ts,
+    });
+    Ok(TxPrepareResponse {
+        to: vault.to_checksum_string(),
+        data: abi::to_hex_prefixed(&data),
+        chain_id_hex: "0xABE5",
+    })
+}
+
+fn tx_response(to: String, data: &[u8]) -> TxPrepareResponse {
+    TxPrepareResponse {
+        to,
+        data: abi::to_hex_prefixed(data),
+        chain_id_hex: "0xABE5",
+    }
+}
+
+fn prepare_guarded_calldata(
+    state: &AppState,
+    vault: EvmAddress,
+    recipient: &str,
+    payee_name: &str,
+    salt_amt_exp: (Option<&str>, u64, u64),
+) -> Result<TxPrepareResponse, (StatusCode, Json<ApiError>)> {
+    let (salt, micro_units, expiry_ts) = salt_amt_exp;
+    let addr = EvmAddress::from_hex(recipient).map_err(|e| bad_request(e.to_string()))?;
+    let amount = TUsd8Amount::from_micro_units(u128::from(micro_units))
+        .map_err(|e| bad_request(e.to_string()))?;
+    let commitment = validate_commitment(payee_name, salt)?;
+    enforce_cop_verified(state, addr, commitment)?;
+    Ok(tx_response(
+        vault.to_checksum_string(),
+        &abi::encode_create_guarded_payment(addr, amount, commitment, expiry_ts),
+    ))
+}
+
 /// `POST /api/tx/prepare`
 ///
 /// # Errors
 ///
-/// Returns `400 Bad Request` if input validation or vault address parsing fails.
+/// Returns `400 Bad Request` if input validation, CoP verification, or vault parsing fails.
 pub async fn tx_prepare(
     State(state): State<AppState>,
     Json(req): Json<TxPrepareRequest>,
@@ -419,16 +595,22 @@ pub async fn tx_prepare(
     let vault = EvmAddress::from_hex(&state.vault_address)
         .map_err(|_| bad_request("vault address not configured"))?;
 
-    match req {
+    let resp = match req {
         TxPrepareRequest::ApproveTusd8 { micro_units } => {
             let amount = TUsd8Amount::from_micro_units(u128::from(micro_units))
                 .map_err(|e| bad_request(e.to_string()))?;
-            let data = abi::encode_erc20_approve(vault, amount);
-            Ok(Json(TxPrepareResponse {
-                to: net.tusd8_contract.to_owned(),
-                data: abi::to_hex_prefixed(&data),
-                chain_id_hex: "0xABE5",
-            }))
+            tx_response(
+                net.tusd8_contract.to_owned(),
+                &abi::encode_erc20_approve(vault, amount),
+            )
+        }
+        TxPrepareRequest::RegisterPayee { payee_name, salt } => {
+            let commitment = validate_commitment(&payee_name, salt.as_deref())?;
+            let handle_hash = *IdentityCommitment::derive(&payee_name, "handle").as_bytes();
+            tx_response(
+                vault.to_checksum_string(),
+                &abi::encode_register_payee(commitment, handle_hash),
+            )
         }
         TxPrepareRequest::CreateGuardedPayment {
             recipient,
@@ -436,24 +618,38 @@ pub async fn tx_prepare(
             salt,
             micro_units,
             expiry_ts,
-        } => {
-            let addr = EvmAddress::from_hex(&recipient).map_err(|e| bad_request(e.to_string()))?;
-            let amount = TUsd8Amount::from_micro_units(u128::from(micro_units))
-                .map_err(|e| bad_request(e.to_string()))?;
-            let name = payee_name.trim();
-            let salt_str = salt.as_deref().unwrap_or("qday-2026").trim();
-            if name.is_empty() || name.len() > MAX_NAME_LEN || salt_str.len() > MAX_SALT_LEN {
-                return Err(bad_request("invalid payee name or salt"));
-            }
-            let commitment = IdentityCommitment::derive(name, salt_str);
-            let data = abi::encode_create_guarded_payment(addr, amount, commitment, expiry_ts);
-            Ok(Json(TxPrepareResponse {
-                to: vault.to_checksum_string(),
-                data: abi::to_hex_prefixed(&data),
-                chain_id_hex: "0xABE5",
-            }))
-        }
-    }
+        } => prepare_guarded_calldata(
+            &state,
+            vault,
+            &recipient,
+            &payee_name,
+            (salt.as_deref(), micro_units, expiry_ts),
+        )?,
+        TxPrepareRequest::CreateStream {
+            recipient,
+            payee_name,
+            salt,
+            micro_units,
+            start_ts,
+            cliff_ts,
+            end_ts,
+        } => prepare_stream_calldata(
+            &state,
+            vault,
+            &StreamTxInput {
+                recipient: &recipient,
+                payee_name: &payee_name,
+                salt: salt.as_deref(),
+                micro_units,
+                start_ts,
+                cliff_ts,
+                end_ts,
+            },
+        )?,
+        TxPrepareRequest::BatchGuardedPay { rows } => prepare_batch_calldata(&state, vault, &rows)?,
+    };
+
+    Ok(Json(resp))
 }
 
 #[cfg(test)]

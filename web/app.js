@@ -101,8 +101,8 @@ async function connectWallet() {
   }
 }
 
-async function sendPreparedTx(payload) {
-  const out = document.getElementById("tx-result");
+async function sendPreparedTx(payload, targetId) {
+  const out = document.getElementById(targetId || "tx-result");
   const res = await postJson("/api/tx/prepare", payload);
   if (!res.ok) {
     setResult(out, JSON.stringify(res.data, null, 2), "status-danger");
@@ -228,24 +228,69 @@ function initHandlers() {
     const cls = res.ok && res.data.report.rejected_count === 0 ? "status-ok" : "status-warn";
     setResult(out, JSON.stringify(res.data, null, 2), res.ok ? cls : "status-danger");
   });
+  document.getElementById("btn-tx-register").addEventListener("click", async () => {
+    await sendPreparedTx(
+      {
+        action: "register_payee",
+        payee_name: document.getElementById("reg-name").value,
+        salt: document.getElementById("reg-salt").value,
+      },
+      "reg-result"
+    );
+  });
+
+  document.getElementById("btn-tx-stream").addEventListener("click", async () => {
+    await sendPreparedTx(
+      {
+        action: "create_stream",
+        recipient: document.getElementById("cop-address").value,
+        payee_name: document.getElementById("cop-name").value,
+        salt: document.getElementById("cop-salt").value,
+        micro_units: Number(document.getElementById("vest-total").value),
+        start_ts: Number(document.getElementById("vest-start").value),
+        cliff_ts: Number(document.getElementById("vest-cliff").value),
+        end_ts: Number(document.getElementById("vest-end").value),
+      },
+      "vest-result"
+    );
+  });
+
+  document.getElementById("btn-tx-batch").addEventListener("click", async () => {
+    const out = document.getElementById("batch-result");
+    let rows;
+    try {
+      rows = JSON.parse(document.getElementById("batch-json").value);
+    } catch (_err) {
+      setResult(out, "Invalid JSON in batch manifest", "status-danger");
+      return;
+    }
+    await sendPreparedTx({ action: "batch_guarded_pay", rows }, "batch-result");
+  });
+
   document.getElementById("btn-tx-approve").addEventListener("click", async () => {
-    await sendPreparedTx({
-      action: "approve_tusd8",
-      micro_units: Number(document.getElementById("tx-amount").value),
-    });
+    await sendPreparedTx(
+      {
+        action: "approve_tusd8",
+        micro_units: Number(document.getElementById("tx-amount").value),
+      },
+      "tx-result"
+    );
   });
 
   document.getElementById("btn-tx-escrow").addEventListener("click", async () => {
     const offset = Number(document.getElementById("tx-expiry-offset").value) || 3600;
     const expiryTs = Math.floor(Date.now() / 1000) + offset;
-    await sendPreparedTx({
-      action: "create_guarded_payment",
-      recipient: document.getElementById("cop-address").value,
-      payee_name: document.getElementById("cop-name").value,
-      salt: document.getElementById("cop-salt").value,
-      micro_units: Number(document.getElementById("tx-amount").value),
-      expiry_ts: expiryTs,
-    });
+    await sendPreparedTx(
+      {
+        action: "create_guarded_payment",
+        recipient: document.getElementById("cop-address").value,
+        payee_name: document.getElementById("cop-name").value,
+        salt: document.getElementById("cop-salt").value,
+        micro_units: Number(document.getElementById("tx-amount").value),
+        expiry_ts: expiryTs,
+      },
+      "tx-result"
+    );
   });
 }
 
