@@ -1,12 +1,48 @@
-//! Binary entrypoint for the AevumCoP Axum web server.
+//! Binary entrypoint for the AevumCoP Axum web server with a zero-dependency
+//! built-in `--healthcheck` probe for Distroless containers (no `curl` or shell needed).
 
-use std::io::{self, Write};
-use std::net::SocketAddr;
+use std::io::{self, Read, Write};
+use std::net::{SocketAddr, TcpStream};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use aevum_web::{AppState, build_router};
 
-async fn run() -> Result<(), String> {
+fn run_healthcheck() -> Result<(), String> {
+    let port = std::env::var("HEALTHCHECK_PORT").unwrap_or_else(|_| "8080".to_owned());
+    let target = format!("127.0.0.1:{port}");
+    let addr: SocketAddr = target
+        .parse()
+        .map_err(|e| format!("invalid healthcheck target '{target}': {e}"))?;
+
+    let timeout = Duration::from_secs(2);
+    let mut stream =
+        TcpStream::connect_timeout(&addr, timeout).map_err(|e| format!("connect failed: {e}"))?;
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(|e| format!("read timeout failed: {e}"))?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .map_err(|e| format!("write timeout failed: {e}"))?;
+
+    stream
+        .write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .map_err(|e| format!("write failed: {e}"))?;
+
+    let mut buf = [0_u8; 64];
+    let n = stream
+        .read(&mut buf)
+        .map_err(|e| format!("read failed: {e}"))?;
+    let status_line = std::str::from_utf8(buf.get(..n).unwrap_or_default()).unwrap_or_default();
+
+    if status_line.starts_with("HTTP/1.1 200") || status_line.starts_with("HTTP/1.0 200") {
+        Ok(())
+    } else {
+        Err(format!("unhealthy response: {status_line}"))
+    }
+}
+
+async fn run_server() -> Result<(), String> {
     // Default strictly to 127.0.0.1 for local/test safety; Docker sets BIND_ADDR=0.0.0.0:8080.
     let bind_raw = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_owned());
     let addr: SocketAddr = bind_raw
@@ -36,9 +72,29 @@ async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    match run().await {
+fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("--healthcheck") {
+        return match run_healthcheck() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                let _ = writeln!(io::stderr().lock(), "healthcheck error: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    let rt = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(err) => {
+            let _ = writeln!(io::stderr().lock(), "runtime init error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match rt.block_on(run_server()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             let _ = writeln!(io::stderr().lock(), "error: {err}");
