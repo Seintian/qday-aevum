@@ -16,7 +16,7 @@ keywords = ["qday", "aevum", "stablecoin", "payments", "post-quantum"]
 categories = ["cryptography::cryptocurrencies", "finance"]
 
 [workspace.dependencies]
-aevum-core = { path = "crates/aevum-core" }
+aevum-core = { version = "0.1.0", path = "crates/aevum-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

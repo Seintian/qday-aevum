@@ -8,6 +8,7 @@ ignore = []
 [licenses]
 version = 2
 confidence-threshold = 0.8
+unused-allowed-license = "allow"
 allow = [
     "Apache-2.0",
     "MIT",
