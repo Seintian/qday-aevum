@@ -45,3 +45,10 @@ Desktop.ini
 *.tmp
 *.bak
 .cache/
+
+# Demo video build artifacts (source scripts & Remotion TSX are tracked)
+/demo-video/node_modules/
+/demo-video/out/
+/demo-video/public/audio/
+/demo-video/public/shots/
+/demo-video/.venv/

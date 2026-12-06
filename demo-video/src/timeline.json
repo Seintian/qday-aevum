@@ -1,0 +1,81 @@
+{
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "intro",
+      "kind": "intro",
+      "title": "AevumCoP",
+      "subtitle": "Confirmation of Payee, Guarded Escrow & Streaming Payroll on QDay Aevum",
+      "badge": "QDay Aevum Builder Challenge #1 \u2022 Chain ID 44005 \u2022 tUSD8",
+      "narration": "Welcome to AevumCoP, a hardware-adaptive Confirmation of Payee, guarded escrow, and streaming payroll platform built in safe Rust and Solidity for the QDay Aevum Testnet.",
+      "audio": "audio/01-intro.mp3",
+      "durationSec": 10.224,
+      "frames": 328
+    },
+    {
+      "id": "cop-poison",
+      "kind": "shot",
+      "shot": "shots/01-cop-poison.png",
+      "title": "Stopping Address-Poisoning Attacks in Under 1 Microsecond",
+      "badge": "SWAR Packed u64 Edge Keys \u2022 16/16 Lookalike Nibbles Blocked",
+      "narration": "Stablecoin transfers are irreversible. Address-poisoning attacks spoof the visible first and last bytes of a trusted contact. Here, AevumCoP packs address edges into L1-cache-dense 64-bit keys and catches a 16-of-16 lookalike spoof in under one microsecond.",
+      "audio": "audio/02-cop-poison.mp3",
+      "durationSec": 18.024,
+      "frames": 562
+    },
+    {
+      "id": "cop-valid",
+      "kind": "shot",
+      "shot": "shots/02-cop-valid.png",
+      "title": "Constant-Time Confirmation of Payee Verification",
+      "badge": "Zero-Alloc Keccak-256 \u2022 Constant-Time ct_eq_32",
+      "narration": "When paying a legitimate registered recipient, AevumCoP derives the payee's cryptographic identity commitment through a zero-allocation stack buffer and verifies it in constant time before any funds move.",
+      "audio": "audio/03-cop-valid.mp3",
+      "durationSec": 10.944,
+      "frames": 350
+    },
+    {
+      "id": "escrow-prepare",
+      "kind": "shot",
+      "shot": "shots/03-escrow-prepare.png",
+      "title": "Verified tUSD8 On-Chain Escrow on QDay Aevum",
+      "badge": "Pure-Rust ABI Encoder \u2022 MetaMask EIP-1193 \u2022 Chain 0xABE5",
+      "narration": "Our Rust backend prepares verified ERC-20 approve and guarded escrow calldata for tUSD8 on Chain 44005. On-chain, AevumCoPVault reverts if the recipient's commitment does not match, protecting payers from irreversible loss.",
+      "audio": "audio/04-escrow-prepare.mp3",
+      "durationSec": 15.912,
+      "frames": 499
+    },
+    {
+      "id": "vesting",
+      "kind": "shot",
+      "shot": "shots/04-vesting.png",
+      "title": "Deterministic Cliff & Linear Streaming Payroll",
+      "badge": "Branchless Fixed-Point u128 \u2022 15.6 ns / Stream",
+      "narration": "For contractor payroll, AevumCoP provides deterministic cliff and linear vesting streams in tUSD8. Branchless fixed-point math guarantees exact conservation of funds\u2014every micro-unit is either vested to the payee or safely refundable on revocation.",
+      "audio": "audio/05-vesting.mp3",
+      "durationSec": 15.12,
+      "frames": 475
+    },
+    {
+      "id": "batch",
+      "kind": "shot",
+      "shot": "shots/05-batch.png",
+      "title": "Hardware-Adaptive Parallel Batch Payroll",
+      "badge": "Data-Oriented SoA \u2022 Cache-Padded Parallelism \u2022 Atomic Rollback",
+      "narration": "Before executing multi-recipient payroll, our Structure-of-Arrays verifier audits every row for CoP compliance and spending caps in microseconds. On-chain, batchGuardedPay is fully atomic: if even one recipient is spoofed, the entire batch safely reverts.",
+      "audio": "audio/06-batch.mp3",
+      "durationSec": 15.432,
+      "frames": 484
+    },
+    {
+      "id": "outro",
+      "kind": "outro",
+      "title": "Engineered for Safety, Speed & Zero Attack Surface",
+      "badge": "Open Source Apache-2.0 \u2022 github.com/Seintian/qday-aevum",
+      "narration": "Built with zero unsafe Rust, zero unwraps, 47 automated tests plus 256 Foundry fuzz runs, 156 microseconds for ten thousand vesting streams, and a 13 megabyte read-only Distroless container. Explore AevumCoP on GitHub.",
+      "audio": "audio/07-outro.mp3",
+      "durationSec": 16.008,
+      "frames": 502
+    }
+  ]
+}
