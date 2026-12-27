@@ -1,71 +1,80 @@
 :root {
-  --bg: #f6f7f5;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-muted: #ecefea;
-  --ink: #11161a;
-  --ink-muted: #49545c;
-  --rule: #d7ddd7;
-  --border-strong: #6b767e;
-  --accent: #1d4f45;
-  --accent-hover: #153b33;
+  --surface-muted: #f8f5f4;
+  --ink: #151515;
+  --ink-muted: #525252;
+  --rule: #dcdcdc;
+  --border-strong: #6e6e6e;
+  --accent: #151515;
+  --accent-hover: #2f2f2f;
   --accent-ink: #ffffff;
-  --status-ok: #166534;
-  --status-ok-bg: #eef7f1;
-  --status-ok-border: #86b99a;
-  --status-warn: #92400e;
-  --status-warn-bg: #fef7ea;
-  --status-warn-border: #d4a65a;
+  --brand-teal: #215b4b;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --card-ring: 0 0 0 1px rgba(21, 21, 21, 0.14) inset;
+  --status-ok: #153d31;
+  --status-ok-bg: #e6f5ee;
+  --status-ok-border: #29735c;
+  --status-warn: #7c3f06;
+  --status-warn-bg: #fdf5e4;
+  --status-warn-border: #c28d38;
   --status-danger: #991b1b;
-  --status-danger-bg: #fdf1f1;
-  --status-danger-border: #d28a8a;
+  --status-danger-bg: #fdefef;
+  --status-danger-border: #c97f7f;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #101417;
-    --surface: #171d21;
-    --surface-muted: #20282e;
-    --ink: #ebf0ee;
-    --ink-muted: #9ba8b0;
-    --rule: #2c363e;
-    --border-strong: #69767f;
-    --accent: #6cc0b0;
-    --accent-hover: #88d0c2;
-    --accent-ink: #101417;
-    --status-ok: #6ee7a0;
-    --status-ok-bg: #14261c;
-    --status-ok-border: #2e6b48;
-    --status-warn: #fcd34d;
-    --status-warn-bg: #262013;
-    --status-warn-border: #7a6021;
+    --bg: #000000;
+    --surface: #111416;
+    --surface-muted: #1a1f22;
+    --ink: #ffffff;
+    --ink-muted: #b4b4b4;
+    --rule: #2a3136;
+    --border-strong: #717a80;
+    --accent: #93fdb5;
+    --accent-hover: #b2fec9;
+    --accent-ink: #05190d;
+    --brand-teal: #93fdb5;
+    --card-ring: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    --status-ok: #93fdb5;
+    --status-ok-bg: #0d1f14;
+    --status-ok-border: #387d52;
+    --status-warn: #ffef5c;
+    --status-warn-bg: #211e06;
+    --status-warn-border: #8a7f18;
     --status-danger: #fca5a5;
-    --status-danger-bg: #2a1717;
-    --status-danger-border: #7f3838;
+    --status-danger-bg: #261414;
+    --status-danger-border: #853838;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #101417;
-  --surface: #171d21;
-  --surface-muted: #20282e;
-  --ink: #ebf0ee;
-  --ink-muted: #9ba8b0;
-  --rule: #2c363e;
-  --border-strong: #69767f;
-  --accent: #6cc0b0;
-  --accent-hover: #88d0c2;
-  --accent-ink: #101417;
-  --status-ok: #6ee7a0;
-  --status-ok-bg: #14261c;
-  --status-ok-border: #2e6b48;
-  --status-warn: #fcd34d;
-  --status-warn-bg: #262013;
-  --status-warn-border: #7a6021;
+  --bg: #000000;
+  --surface: #111416;
+  --surface-muted: #1a1f22;
+  --ink: #ffffff;
+  --ink-muted: #b4b4b4;
+  --rule: #2a3136;
+  --border-strong: #717a80;
+  --accent: #93fdb5;
+  --accent-hover: #b2fec9;
+  --accent-ink: #05190d;
+  --brand-teal: #93fdb5;
+  --card-ring: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  --status-ok: #93fdb5;
+  --status-ok-bg: #0d1f14;
+  --status-ok-border: #387d52;
+  --status-warn: #ffef5c;
+  --status-warn-bg: #211e06;
+  --status-warn-border: #8a7f18;
   --status-danger: #fca5a5;
-  --status-danger-bg: #2a1717;
-  --status-danger-border: #7f3838;
+  --status-danger-bg: #261414;
+  --status-danger-border: #853838;
 }
 
 *,
@@ -121,7 +130,7 @@ textarea:disabled {
 
 .topbar {
   border-bottom: 1px solid var(--rule);
-  background: var(--surface);
+  background: var(--surface-muted);
 }
 
 .topbar-inner {
@@ -161,8 +170,8 @@ textarea:disabled {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   padding: 0.25rem 0.55rem;
-  border-radius: 4px;
-  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
@@ -203,7 +212,7 @@ textarea:disabled {
   color: var(--ink);
   border: 1px solid var(--border-strong);
   padding: 0.5rem 0.95rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 0.86rem;
   font-weight: 600;
@@ -243,8 +252,8 @@ textarea:disabled {
 
 .hint-box {
   margin: 0 0 1.25rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: 4px;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--rule);
   background: var(--surface-muted);
   color: var(--ink);
@@ -283,9 +292,10 @@ textarea:disabled {
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 1.15rem;
+  border: 1px solid transparent;
+  box-shadow: var(--card-ring);
+  border-radius: var(--radius-md);
+  padding: 1.2rem;
   min-width: 0;
 }
 
@@ -321,7 +331,7 @@ textarea {
   background: var(--bg);
   color: var(--ink);
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 0.5rem 0.7rem;
   font-family: var(--font-mono);
   font-size: 0.86rem;
@@ -353,7 +363,7 @@ input[readonly] {
 .btn-secondary {
   min-height: 40px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 0.45rem 0.9rem;
   font-family: var(--font-sans);
   font-size: 0.85rem;
@@ -385,7 +395,7 @@ input[readonly] {
 .result-box {
   margin-top: 0.95rem;
   padding: 0.75rem 0.85rem;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background: var(--surface-muted);
   border: 1px solid var(--rule);
   font-family: var(--font-mono);
@@ -405,7 +415,7 @@ input[readonly] {
 }
 
 .result-box a {
-  color: var(--accent);
+  color: var(--brand-teal);
   text-underline-offset: 3px;
 }
 
@@ -456,7 +466,7 @@ input[readonly] {
 }
 
 .footer a {
-  color: var(--accent);
+  color: var(--brand-teal);
   text-underline-offset: 3px;
 }
 
