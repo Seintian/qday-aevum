@@ -35,6 +35,7 @@ await page
 // 2. Focused card crop: Registering the user's real MetaMask address as a verified payee
 await page.fill("#reg-address", USER_WALLET);
 await page.fill("#reg-name", "Seintian Treasury");
+await page.fill("#reg-salt", "qday-2026");
 await page.click("#btn-cop-register");
 await page.waitForFunction(() =>
   document.querySelector("#reg-result")?.textContent?.includes("commitment")
@@ -60,6 +61,7 @@ await page
 
 // 4. Distinct Tab 2 view: Streaming Payroll & Vesting
 await page.click('button.tab[data-tab="vesting"]');
+await page.click("#btn-vest-demo");
 await page.click("#btn-vest-sim");
 await page.waitForFunction(() =>
   document.querySelector("#vest-result")?.textContent?.includes("vested_micro_units")
@@ -88,6 +90,7 @@ const customBatch = JSON.stringify(
   null,
   2
 );
+await page.fill("#batch-cap", "2000000");
 await page.fill("#batch-json", customBatch);
 await page.click("#btn-batch-verify");
 await page.waitForFunction(() =>

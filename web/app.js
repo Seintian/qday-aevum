@@ -282,11 +282,13 @@ function initHandlers() {
   document.getElementById("btn-cop-valid-demo").addEventListener("click", () => {
     document.getElementById("cop-address").value = "0x12345678000000000000000000000000abcdef12";
     document.getElementById("cop-name").value = "Alice Treasury Ltd";
+    document.getElementById("cop-salt").value = "qday-2026";
   });
 
   document.getElementById("btn-cop-poison-demo").addEventListener("click", () => {
     document.getElementById("cop-address").value = "0x12345678ffffffffffffffffffffffffabcdef12";
     document.getElementById("cop-name").value = "Alice Treasury Ltd";
+    document.getElementById("cop-salt").value = "qday-2026";
   });
 
   const btnCopVerify = document.getElementById("btn-cop-verify");
@@ -327,17 +329,39 @@ function initHandlers() {
     })
   );
 
+  document.getElementById("btn-vest-demo").addEventListener("click", () => {
+    document.getElementById("vest-recipient").value = "0x12345678000000000000000000000000abcdef12";
+    document.getElementById("vest-payee-name").value = "Alice Treasury Ltd";
+    document.getElementById("vest-salt").value = "qday-2026";
+    document.getElementById("vest-total").value = "10000000";
+    document.getElementById("vest-start").value = "1000";
+    document.getElementById("vest-cliff").value = "1250";
+    document.getElementById("vest-end").value = "2000";
+    document.getElementById("vest-now").value = "1500";
+    document.getElementById("vest-claimed").value = "0";
+  });
+
   const btnVestSim = document.getElementById("btn-vest-sim");
   btnVestSim.addEventListener("click", () =>
     withLoading(btnVestSim, "Simulating...", async () => {
       const out = document.getElementById("vest-result");
+      const rawTotal = document.getElementById("vest-total").value.trim();
+      const rawStart = document.getElementById("vest-start").value.trim();
+      const rawCliff = document.getElementById("vest-cliff").value.trim();
+      const rawEnd = document.getElementById("vest-end").value.trim();
+      const rawNow = document.getElementById("vest-now").value.trim();
+      const rawClaimed = document.getElementById("vest-claimed").value.trim();
+      if (!rawTotal || !rawStart || !rawCliff || !rawEnd || !rawNow) {
+        setResult(out, "Fill in all schedule fields or click Load Sample Stream first.", "status-warn", "MISSING INPUT");
+        return;
+      }
       const res = await postJson("/api/payroll/simulate", {
-        total_micro_units: Number(document.getElementById("vest-total").value),
-        start_ts: Number(document.getElementById("vest-start").value),
-        cliff_ts: Number(document.getElementById("vest-cliff").value),
-        end_ts: Number(document.getElementById("vest-end").value),
-        now_ts: Number(document.getElementById("vest-now").value),
-        already_claimed: Number(document.getElementById("vest-claimed").value),
+        total_micro_units: Number(rawTotal),
+        start_ts: Number(rawStart),
+        cliff_ts: Number(rawCliff),
+        end_ts: Number(rawEnd),
+        now_ts: Number(rawNow),
+        already_claimed: Number(rawClaimed || "0"),
       });
       setResult(
         out,
@@ -352,15 +376,21 @@ function initHandlers() {
   btnBatchVerify.addEventListener("click", () =>
     withLoading(btnBatchVerify, "Verifying...", async () => {
       const out = document.getElementById("batch-result");
+      const rawCap = document.getElementById("batch-cap").value.trim();
+      const rawJson = document.getElementById("batch-json").value.trim();
+      if (!rawCap || !rawJson) {
+        setResult(out, "Enter a per-transaction cap and JSON manifest, or load a sample above.", "status-warn", "MISSING INPUT");
+        return;
+      }
       let rows;
       try {
-        rows = JSON.parse(document.getElementById("batch-json").value);
+        rows = JSON.parse(rawJson);
       } catch (_err) {
         setResult(out, "Invalid JSON in batch manifest", "status-danger", "PARSE ERROR");
         return;
       }
       const res = await postJson("/api/batch/verify", {
-        max_per_tx_micro_units: Number(document.getElementById("batch-cap").value),
+        max_per_tx_micro_units: Number(rawCap),
         rows,
       });
       const allOk = res.ok && res.data.report.rejected_count === 0;
@@ -387,23 +417,66 @@ function initHandlers() {
   const btnTxStream = document.getElementById("btn-tx-stream");
   btnTxStream.addEventListener("click", () =>
     withLoading(btnTxStream, "Preparing...", async () => {
+      const out = document.getElementById("vest-result");
+      const recipient = document.getElementById("vest-recipient").value.trim();
+      const payeeName = document.getElementById("vest-payee-name").value.trim();
+      const salt = document.getElementById("vest-salt").value.trim();
+      const rawTotal = document.getElementById("vest-total").value.trim();
+      const rawStart = document.getElementById("vest-start").value.trim();
+      const rawCliff = document.getElementById("vest-cliff").value.trim();
+      const rawEnd = document.getElementById("vest-end").value.trim();
+      if (!recipient || !payeeName || !salt || !rawTotal || !rawStart || !rawCliff || !rawEnd) {
+        setResult(
+          out,
+          "Fill in recipient, payee name, commitment salt, and schedule fields, or click Load Sample Stream first.",
+          "status-warn",
+          "MISSING INPUT"
+        );
+        return;
+      }
       await sendPreparedTx(
         {
           action: "create_stream",
-          recipient: document.getElementById("vest-recipient").value,
-          payee_name: document.getElementById("vest-payee-name").value,
-          salt: document.getElementById("cop-salt").value,
-          micro_units: Number(document.getElementById("vest-total").value),
-          start_ts: Number(document.getElementById("vest-start").value),
-          cliff_ts: Number(document.getElementById("vest-cliff").value),
-          end_ts: Number(document.getElementById("vest-end").value),
+          recipient,
+          payee_name: payeeName,
+          salt,
+          micro_units: Number(rawTotal),
+          start_ts: Number(rawStart),
+          cliff_ts: Number(rawCliff),
+          end_ts: Number(rawEnd),
         },
         "vest-result"
       );
     })
   );
 
+  document.getElementById("btn-batch-spoof-demo").addEventListener("click", () => {
+    document.getElementById("batch-cap").value = "2000000";
+    document.getElementById("batch-json").value = JSON.stringify(
+      [
+        {
+          address: "0x12345678000000000000000000000000abcdef12",
+          payee_name: "Alice Treasury Ltd",
+          micro_units: 500000,
+        },
+        {
+          address: "0x22223333000000000000000000000000deadbeef",
+          payee_name: "Bob Engineering Payroll",
+          micro_units: 1200000,
+        },
+        {
+          address: "0x12345678ffffffffffffffffffffffffabcdef12",
+          payee_name: "Alice Treasury Ltd",
+          micro_units: 500000,
+        },
+      ],
+      null,
+      2
+    );
+  });
+
   document.getElementById("btn-batch-clean-demo").addEventListener("click", () => {
+    document.getElementById("batch-cap").value = "2000000";
     document.getElementById("batch-json").value = JSON.stringify(
       [
         {
@@ -440,10 +513,16 @@ function initHandlers() {
   const btnTxApprove = document.getElementById("btn-tx-approve");
   btnTxApprove.addEventListener("click", () =>
     withLoading(btnTxApprove, "Preparing...", async () => {
+      const out = document.getElementById("tx-result");
+      const rawAmount = document.getElementById("tx-amount").value.trim();
+      if (!rawAmount) {
+        setResult(out, "Enter an amount in micro-units (1,000,000 = 1 tUSD8) first.", "status-warn", "MISSING INPUT");
+        return;
+      }
       await sendPreparedTx(
         {
           action: "approve_tusd8",
-          micro_units: Number(document.getElementById("tx-amount").value),
+          micro_units: Number(rawAmount),
         },
         "tx-result"
       );
@@ -453,15 +532,24 @@ function initHandlers() {
   const btnTxEscrow = document.getElementById("btn-tx-escrow");
   btnTxEscrow.addEventListener("click", () =>
     withLoading(btnTxEscrow, "Preparing...", async () => {
-      const offset = Number(document.getElementById("tx-expiry-offset").value) || 3600;
+      const out = document.getElementById("tx-result");
+      const rawAmount = document.getElementById("tx-amount").value.trim();
+      const rawAddr = document.getElementById("cop-address").value.trim();
+      const rawName = document.getElementById("cop-name").value.trim();
+      const rawSalt = document.getElementById("cop-salt").value.trim();
+      if (!rawAmount || !rawAddr || !rawName || !rawSalt) {
+        setResult(out, "Fill in recipient, payee name, salt (above), and amount first.", "status-warn", "MISSING INPUT");
+        return;
+      }
+      const offset = Number(document.getElementById("tx-expiry-offset").value.trim()) || 3600;
       const expiryTs = Math.floor(Date.now() / 1000) + offset;
       await sendPreparedTx(
         {
           action: "create_guarded_payment",
-          recipient: document.getElementById("cop-address").value,
-          payee_name: document.getElementById("cop-name").value,
-          salt: document.getElementById("cop-salt").value,
-          micro_units: Number(document.getElementById("tx-amount").value),
+          recipient: rawAddr,
+          payee_name: rawName,
+          salt: rawSalt,
+          micro_units: Number(rawAmount),
           expiry_ts: expiryTs,
         },
         "tx-result"
