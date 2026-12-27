@@ -7,7 +7,7 @@
   - `TuningConfig::from_hardware(&hw)` derives L1d-resident chunk sizes, Bloom block widths, and single-thread break-even thresholds; `aevum-cli bench --sweep` empirically benchmarks combinations on the host.
 - **Data-Oriented Design (SoA):**
   - `PayeeDirectorySoa` stores `addresses: Vec<[u8; 20]>`, `edge_keys: Vec<u64>`, and `commitments: Vec<[u8; 32]>` contiguously.
-  - Packing `addr[0..4] || addr[16..20]` into one `u64` fits 8–16 known contacts per cache line for auto-vectorizable lookalike address-poisoning scans.
+  - Packing `addr[0..4] || addr[16..20]` into one `u64` fits 8-16 known contacts per cache line for auto-vectorizable lookalike address-poisoning scans.
   - `VestingBatchSoa` and `PayrollBatchSoa` stream flat primitive columns with zero inner-loop heap allocations.
 - **Branchless SWAR & Constant-Time Primitives (`aevum-core::branchless`):**
   - `ascii_to_nibble` & `decode_hex_fixed` decode hex with zero data-dependent branches.
@@ -26,7 +26,7 @@
                                                         v
                                                   SettledPayment (non-optional [u8; 32] tx_hash)
   ```
-  Each stage carries only fields that exist in that stage—zero `PhantomData`, zero dead `Option` fields.
+  Each stage carries only fields that exist in that stage (zero `PhantomData`, zero dead `Option` fields).
 
 ## 2. Web & Smart Contract Security Boundaries
 - **Axum BFF (`aevum-web`):** Enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, 512 KiB body limits, and strict allow-list validation; binds `127.0.0.1:8080` by default.
