@@ -69,5 +69,5 @@ Runs `forge test`, deploys `contracts/src/AevumCoPVault.sol` wired to canonical 
   - `10,000` SoA CoP + policy batch rows: **372 µs** (~37.2 ns/row)
 
 ## 6. Documentation & License
-- [HACKATHON_CONTEXT.md](docs/HACKATHON_CONTEXT.md) | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [CARGO_TOOLING.md](docs/CARGO_TOOLING.md) | [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
+- [HACKATHON_CONTEXT.md](docs/HACKATHON_CONTEXT.md) | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [CARGO_TOOLING.md](docs/CARGO_TOOLING.md) | [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | [DESIGN.md](DESIGN.md)
 - Licensed under **Apache-2.0** (see [LICENSE](LICENSE)).
