@@ -1,14 +1,92 @@
 "use strict";
 
-function setResult(el, text, statusClass) {
+const THEME_STORAGE_KEY = "aevum-theme";
+
+function getSystemTheme() {
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+function getStoredTheme() {
+  try {
+    const val = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (val === "light" || val === "dark" || val === "system") {
+      return val;
+    }
+  } catch (_err) {
+    // Storage unavailable
+  }
+  return "system";
+}
+
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === "system") {
+    root.removeAttribute("data-theme");
+  } else {
+    root.setAttribute("data-theme", mode);
+  }
+  const btn = document.getElementById("theme-toggle-btn");
+  if (btn) {
+    const label = mode === "system" ? "System" : mode === "light" ? "Light" : "Dark";
+    btn.textContent = "Theme: " + label;
+    btn.setAttribute("aria-label", "Color mode: " + mode + ". Click to cycle theme.");
+  }
+}
+
+function getNextTheme(current) {
+  const sys = getSystemTheme();
+  const opposite = sys === "dark" ? "light" : "dark";
+  if (current === "system") return opposite;
+  if (current === opposite) return sys;
+  return "system";
+}
+
+function initThemeToggle() {
+  let current = getStoredTheme();
+  applyTheme(current);
+  const btn = document.getElementById("theme-toggle-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    current = getNextTheme(current);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, current);
+    } catch (_err) {
+      // Storage unavailable
+    }
+    applyTheme(current);
+  });
+}
+
+function setResult(el, text, statusClass, statusLabel) {
   el.classList.remove("status-ok", "status-danger", "status-warn");
   if (statusClass) {
     el.classList.add(statusClass);
   }
   el.replaceChildren();
+  if (statusLabel) {
+    const heading = document.createElement("div");
+    heading.className = "result-label";
+    heading.textContent = statusLabel;
+    el.appendChild(heading);
+  }
   const pre = document.createElement("pre");
   pre.textContent = text;
   el.appendChild(pre);
+}
+
+async function withLoading(button, loadingText, fn) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = loadingText;
+  try {
+    await fn();
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
 }
 
 async function postJson(url, payload) {
@@ -105,7 +183,7 @@ async function sendPreparedTx(payload, targetId) {
   const out = document.getElementById(targetId || "tx-result");
   const res = await postJson("/api/tx/prepare", payload);
   if (!res.ok) {
-    setResult(out, JSON.stringify(res.data, null, 2), "status-danger");
+    setResult(out, JSON.stringify(res.data, null, 2), "status-danger", "BLOCKED / ERROR");
     return;
   }
   if (!window.ethereum || !connectedAccount) {
@@ -113,7 +191,8 @@ async function sendPreparedTx(payload, targetId) {
       out,
       "Prepared verified calldata (connect MetaMask to broadcast on Aevum Testnet 44005):\n" +
         JSON.stringify(res.data, null, 2),
-      "status-warn"
+      "status-warn",
+      "READY (CONNECT WALLET TO BROADCAST)"
     );
     return;
   }
@@ -126,6 +205,10 @@ async function sendPreparedTx(payload, targetId) {
     out.classList.remove("status-danger", "status-warn");
     out.classList.add("status-ok");
     out.replaceChildren();
+    const heading = document.createElement("div");
+    heading.className = "result-label";
+    heading.textContent = "BROADCASTED";
+    out.appendChild(heading);
     const label = document.createElement("div");
     label.textContent = "Broadcasted on QDay Aevum Testnet: ";
     if (/^0x[0-9a-fA-F]{64}$/.test(hashStr)) {
@@ -140,21 +223,54 @@ async function sendPreparedTx(payload, targetId) {
     }
     out.appendChild(label);
   } catch (err) {
-    setResult(out, "Transaction rejected or failed: " + String(err && err.message ? err.message : err), "status-danger");
+    setResult(
+      out,
+      "Transaction rejected or failed: " + String(err && err.message ? err.message : err),
+      "status-danger",
+      "TX FAILED"
+    );
+  }
+}
+
+function activateTab(tabs, tabToActivate, focusTab) {
+  const targetName = tabToActivate.getAttribute("data-tab");
+  tabs.forEach((t) => {
+    const selected = t === tabToActivate;
+    t.classList.toggle("active", selected);
+    t.setAttribute("aria-selected", selected ? "true" : "false");
+    t.setAttribute("tabindex", selected ? "0" : "-1");
+  });
+  document.querySelectorAll(".panel").forEach((p) => {
+    const active = p.id === "panel-" + targetName;
+    p.classList.toggle("active", active);
+    if (active) {
+      p.removeAttribute("hidden");
+    } else {
+      p.setAttribute("hidden", "");
+    }
+  });
+  if (focusTab) {
+    tabToActivate.focus();
   }
 }
 
 function initTabs() {
-  const tabs = document.querySelectorAll(".tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const targetName = tab.getAttribute("data-tab");
-      tabs.forEach((t) => t.classList.remove("active"));
-      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-      tab.classList.add("active");
-      const panel = document.getElementById("panel-" + targetName);
-      if (panel) {
-        panel.classList.add("active");
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => activateTab(tabs, tab, false));
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        activateTab(tabs, tabs[(idx + 1) % tabs.length], true);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        activateTab(tabs, tabs[(idx - 1 + tabs.length) % tabs.length], true);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        activateTab(tabs, tabs[0], true);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        activateTab(tabs, tabs[tabs.length - 1], true);
       }
     });
   });
@@ -173,87 +289,119 @@ function initHandlers() {
     document.getElementById("cop-name").value = "Alice Treasury Ltd";
   });
 
-  document.getElementById("btn-cop-verify").addEventListener("click", async () => {
-    const out = document.getElementById("cop-result");
-    const res = await postJson("/api/cop/verify", {
-      address: document.getElementById("cop-address").value,
-      payee_name: document.getElementById("cop-name").value,
-      salt: document.getElementById("cop-salt").value,
-    });
-    if (!res.ok) {
-      setResult(out, JSON.stringify(res.data, null, 2), "status-danger");
-      return;
-    }
-    const st = res.data.outcome && res.data.outcome.status;
-    const cls = st === "exact_match" ? "status-ok" : st === "poisoning_suspected" ? "status-danger" : "status-warn";
-    setResult(out, JSON.stringify(res.data, null, 2), cls);
-  });
+  const btnCopVerify = document.getElementById("btn-cop-verify");
+  btnCopVerify.addEventListener("click", () =>
+    withLoading(btnCopVerify, "Verifying...", async () => {
+      const out = document.getElementById("cop-result");
+      const res = await postJson("/api/cop/verify", {
+        address: document.getElementById("cop-address").value,
+        payee_name: document.getElementById("cop-name").value,
+        salt: document.getElementById("cop-salt").value,
+      });
+      if (!res.ok) {
+        setResult(out, JSON.stringify(res.data, null, 2), "status-danger", "INVALID INPUT");
+        return;
+      }
+      const st = res.data.outcome && res.data.outcome.status;
+      const cls = st === "exact_match" ? "status-ok" : st === "poisoning_suspected" ? "status-danger" : "status-warn";
+      const lbl = st === "exact_match" ? "EXACT MATCH" : st === "poisoning_suspected" ? "POISONING SUSPECTED" : "MISMATCH / NOT FOUND";
+      setResult(out, JSON.stringify(res.data, null, 2), cls, lbl);
+    })
+  );
 
-  document.getElementById("btn-cop-register").addEventListener("click", async () => {
-    const out = document.getElementById("reg-result");
-    const res = await postJson("/api/cop/register", {
-      address: document.getElementById("reg-address").value,
-      payee_name: document.getElementById("reg-name").value,
-      salt: document.getElementById("reg-salt").value,
-    });
-    setResult(out, JSON.stringify(res.data, null, 2), res.ok ? "status-ok" : "status-danger");
-  });
-
-  document.getElementById("btn-vest-sim").addEventListener("click", async () => {
-    const out = document.getElementById("vest-result");
-    const res = await postJson("/api/payroll/simulate", {
-      total_micro_units: Number(document.getElementById("vest-total").value),
-      start_ts: Number(document.getElementById("vest-start").value),
-      cliff_ts: Number(document.getElementById("vest-cliff").value),
-      end_ts: Number(document.getElementById("vest-end").value),
-      now_ts: Number(document.getElementById("vest-now").value),
-      already_claimed: Number(document.getElementById("vest-claimed").value),
-    });
-    setResult(out, JSON.stringify(res.data, null, 2), res.ok ? "status-ok" : "status-danger");
-  });
-
-  document.getElementById("btn-batch-verify").addEventListener("click", async () => {
-    const out = document.getElementById("batch-result");
-    let rows;
-    try {
-      rows = JSON.parse(document.getElementById("batch-json").value);
-    } catch (_err) {
-      setResult(out, "Invalid JSON in batch manifest", "status-danger");
-      return;
-    }
-    const res = await postJson("/api/batch/verify", {
-      max_per_tx_micro_units: Number(document.getElementById("batch-cap").value),
-      rows,
-    });
-    const cls = res.ok && res.data.report.rejected_count === 0 ? "status-ok" : "status-warn";
-    setResult(out, JSON.stringify(res.data, null, 2), res.ok ? cls : "status-danger");
-  });
-  document.getElementById("btn-tx-register").addEventListener("click", async () => {
-    await sendPreparedTx(
-      {
-        action: "register_payee",
+  const btnCopRegister = document.getElementById("btn-cop-register");
+  btnCopRegister.addEventListener("click", () =>
+    withLoading(btnCopRegister, "Registering...", async () => {
+      const out = document.getElementById("reg-result");
+      const res = await postJson("/api/cop/register", {
+        address: document.getElementById("reg-address").value,
         payee_name: document.getElementById("reg-name").value,
         salt: document.getElementById("reg-salt").value,
-      },
-      "reg-result"
-    );
-  });
+      });
+      setResult(
+        out,
+        JSON.stringify(res.data, null, 2),
+        res.ok ? "status-ok" : "status-danger",
+        res.ok ? "REGISTERED" : "REGISTRATION ERROR"
+      );
+    })
+  );
 
-  document.getElementById("btn-tx-stream").addEventListener("click", async () => {
-    await sendPreparedTx(
-      {
-        action: "create_stream",
-        recipient: document.getElementById("vest-recipient").value,
-        payee_name: document.getElementById("vest-payee-name").value,
-        salt: document.getElementById("cop-salt").value,
-        micro_units: Number(document.getElementById("vest-total").value),
+  const btnVestSim = document.getElementById("btn-vest-sim");
+  btnVestSim.addEventListener("click", () =>
+    withLoading(btnVestSim, "Simulating...", async () => {
+      const out = document.getElementById("vest-result");
+      const res = await postJson("/api/payroll/simulate", {
+        total_micro_units: Number(document.getElementById("vest-total").value),
         start_ts: Number(document.getElementById("vest-start").value),
         cliff_ts: Number(document.getElementById("vest-cliff").value),
         end_ts: Number(document.getElementById("vest-end").value),
-      },
-      "vest-result"
-    );
-  });
+        now_ts: Number(document.getElementById("vest-now").value),
+        already_claimed: Number(document.getElementById("vest-claimed").value),
+      });
+      setResult(
+        out,
+        JSON.stringify(res.data, null, 2),
+        res.ok ? "status-ok" : "status-danger",
+        res.ok ? "SIMULATION RESULT" : "SIMULATION ERROR"
+      );
+    })
+  );
+
+  const btnBatchVerify = document.getElementById("btn-batch-verify");
+  btnBatchVerify.addEventListener("click", () =>
+    withLoading(btnBatchVerify, "Verifying...", async () => {
+      const out = document.getElementById("batch-result");
+      let rows;
+      try {
+        rows = JSON.parse(document.getElementById("batch-json").value);
+      } catch (_err) {
+        setResult(out, "Invalid JSON in batch manifest", "status-danger", "PARSE ERROR");
+        return;
+      }
+      const res = await postJson("/api/batch/verify", {
+        max_per_tx_micro_units: Number(document.getElementById("batch-cap").value),
+        rows,
+      });
+      const allOk = res.ok && res.data.report.rejected_count === 0;
+      const cls = allOk ? "status-ok" : "status-warn";
+      const lbl = !res.ok ? "VALIDATION ERROR" : allOk ? "BATCH APPROVED" : "ROWS REJECTED";
+      setResult(out, JSON.stringify(res.data, null, 2), res.ok ? cls : "status-danger", lbl);
+    })
+  );
+
+  const btnTxRegister = document.getElementById("btn-tx-register");
+  btnTxRegister.addEventListener("click", () =>
+    withLoading(btnTxRegister, "Preparing...", async () => {
+      await sendPreparedTx(
+        {
+          action: "register_payee",
+          payee_name: document.getElementById("reg-name").value,
+          salt: document.getElementById("reg-salt").value,
+        },
+        "reg-result"
+      );
+    })
+  );
+
+  const btnTxStream = document.getElementById("btn-tx-stream");
+  btnTxStream.addEventListener("click", () =>
+    withLoading(btnTxStream, "Preparing...", async () => {
+      await sendPreparedTx(
+        {
+          action: "create_stream",
+          recipient: document.getElementById("vest-recipient").value,
+          payee_name: document.getElementById("vest-payee-name").value,
+          salt: document.getElementById("cop-salt").value,
+          micro_units: Number(document.getElementById("vest-total").value),
+          start_ts: Number(document.getElementById("vest-start").value),
+          cliff_ts: Number(document.getElementById("vest-cliff").value),
+          end_ts: Number(document.getElementById("vest-end").value),
+        },
+        "vest-result"
+      );
+    })
+  );
 
   document.getElementById("btn-batch-clean-demo").addEventListener("click", () => {
     document.getElementById("batch-json").value = JSON.stringify(
@@ -274,46 +422,56 @@ function initHandlers() {
     );
   });
 
-  document.getElementById("btn-tx-batch").addEventListener("click", async () => {
-    const out = document.getElementById("batch-result");
-    let rows;
-    try {
-      rows = JSON.parse(document.getElementById("batch-json").value);
-    } catch (_err) {
-      setResult(out, "Invalid JSON in batch manifest", "status-danger");
-      return;
-    }
-    await sendPreparedTx({ action: "batch_guarded_pay", rows }, "batch-result");
-  });
+  const btnTxBatch = document.getElementById("btn-tx-batch");
+  btnTxBatch.addEventListener("click", () =>
+    withLoading(btnTxBatch, "Preparing...", async () => {
+      const out = document.getElementById("batch-result");
+      let rows;
+      try {
+        rows = JSON.parse(document.getElementById("batch-json").value);
+      } catch (_err) {
+        setResult(out, "Invalid JSON in batch manifest", "status-danger", "PARSE ERROR");
+        return;
+      }
+      await sendPreparedTx({ action: "batch_guarded_pay", rows }, "batch-result");
+    })
+  );
 
-  document.getElementById("btn-tx-approve").addEventListener("click", async () => {
-    await sendPreparedTx(
-      {
-        action: "approve_tusd8",
-        micro_units: Number(document.getElementById("tx-amount").value),
-      },
-      "tx-result"
-    );
-  });
+  const btnTxApprove = document.getElementById("btn-tx-approve");
+  btnTxApprove.addEventListener("click", () =>
+    withLoading(btnTxApprove, "Preparing...", async () => {
+      await sendPreparedTx(
+        {
+          action: "approve_tusd8",
+          micro_units: Number(document.getElementById("tx-amount").value),
+        },
+        "tx-result"
+      );
+    })
+  );
 
-  document.getElementById("btn-tx-escrow").addEventListener("click", async () => {
-    const offset = Number(document.getElementById("tx-expiry-offset").value) || 3600;
-    const expiryTs = Math.floor(Date.now() / 1000) + offset;
-    await sendPreparedTx(
-      {
-        action: "create_guarded_payment",
-        recipient: document.getElementById("cop-address").value,
-        payee_name: document.getElementById("cop-name").value,
-        salt: document.getElementById("cop-salt").value,
-        micro_units: Number(document.getElementById("tx-amount").value),
-        expiry_ts: expiryTs,
-      },
-      "tx-result"
-    );
-  });
+  const btnTxEscrow = document.getElementById("btn-tx-escrow");
+  btnTxEscrow.addEventListener("click", () =>
+    withLoading(btnTxEscrow, "Preparing...", async () => {
+      const offset = Number(document.getElementById("tx-expiry-offset").value) || 3600;
+      const expiryTs = Math.floor(Date.now() / 1000) + offset;
+      await sendPreparedTx(
+        {
+          action: "create_guarded_payment",
+          recipient: document.getElementById("cop-address").value,
+          payee_name: document.getElementById("cop-name").value,
+          salt: document.getElementById("cop-salt").value,
+          micro_units: Number(document.getElementById("tx-amount").value),
+          expiry_ts: expiryTs,
+        },
+        "tx-result"
+      );
+    })
+  );
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initThemeToggle();
   initTabs();
   initHandlers();
   loadHardwareSummary();

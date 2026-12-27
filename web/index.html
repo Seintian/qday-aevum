@@ -3,157 +3,198 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AevumCoP — Confirmation of Payee &amp; Streaming Payroll on QDay Aevum</title>
+  <title>AevumCoP | Confirmation of Payee &amp; Streaming Payroll on QDay Aevum</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
   <header class="topbar">
-    <div class="brand">
-      <h1>AevumCoP</h1>
-      <span id="rpc-badge" class="badge">QDay Aevum Testnet &middot; Chain 44005 &middot; tUSD8</span>
-    </div>
-    <div class="wallet-bar">
-      <span id="hw-summary" class="meta">Detecting host hardware...</span>
-      <button id="connect-wallet-btn" type="button" class="btn-primary">Connect Wallet</button>
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand">
+          <h1>AevumCoP</h1>
+          <span id="rpc-badge" class="badge">QDay Aevum Testnet | Chain 44005 | tUSD8</span>
+        </div>
+        <span id="hw-summary" class="meta">Detecting host hardware...</span>
+      </div>
+      <div class="wallet-bar">
+        <button id="theme-toggle-btn" type="button" class="btn-secondary" aria-label="Color mode: system. Click to cycle theme.">Theme: System</button>
+        <button id="connect-wallet-btn" type="button" class="btn-primary">Connect Wallet</button>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="cop" type="button">1. Confirmation of Payee &amp; Escrow</button>
-      <button class="tab" data-tab="vesting" type="button">2. Streaming Payroll &amp; Vesting</button>
-      <button class="tab" data-tab="batch" type="button">3. Parallel Batch Payroll</button>
+  <main id="main-content" class="container">
+    <nav class="tabs" role="tablist" aria-label="AevumCoP workflows">
+      <button id="tab-cop" class="tab active" data-tab="cop" type="button" role="tab" aria-selected="true" aria-controls="panel-cop">1. Confirmation of Payee &amp; Escrow</button>
+      <button id="tab-vesting" class="tab" data-tab="vesting" type="button" role="tab" aria-selected="false" aria-controls="panel-vesting" tabindex="-1">2. Streaming Payroll &amp; Vesting</button>
+      <button id="tab-batch" class="tab" data-tab="batch" type="button" role="tab" aria-selected="false" aria-controls="panel-batch" tabindex="-1">3. Parallel Batch Payroll</button>
     </nav>
 
-    <section id="panel-cop" class="panel active">
+    <section id="panel-cop" class="panel active" role="tabpanel" aria-labelledby="tab-cop">
       <h2>Confirmation of Payee &amp; Address-Poisoning Guard</h2>
-      <p class="subtitle">Verify recipient identity commitments in constant time and detect lookalike address-poisoning before locking tUSD8 on Aevum Testnet.</p>
+      <p class="subtitle">Verify recipient identity commitments in constant time and flag lookalike address-poisoning before locking tUSD8 on Aevum Testnet.</p>
 
       <div class="grid-2">
         <div class="card">
           <h3>Verify Payee</h3>
-          <label>Recipient Address
-            <input id="cop-address" type="text" value="0x12345678ffffffffffffffffffffffffabcdef12" autocomplete="off">
-          </label>
-          <label>Expected Payee Name
+          <div class="field">
+            <label for="cop-address">Recipient Address</label>
+            <input id="cop-address" type="text" value="0x12345678ffffffffffffffffffffffffabcdef12" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="cop-name">Expected Payee Name</label>
             <input id="cop-name" type="text" value="Alice Treasury Ltd" autocomplete="off">
-          </label>
-          <label>Commitment Salt
-            <input id="cop-salt" type="text" value="qday-2026" autocomplete="off">
-          </label>
+          </div>
+          <div class="field">
+            <label for="cop-salt">Commitment Salt</label>
+            <input id="cop-salt" type="text" value="qday-2026" autocomplete="off" spellcheck="false">
+          </div>
           <div class="actions">
             <button id="btn-cop-verify" type="button" class="btn-primary">Verify Payee</button>
             <button id="btn-cop-valid-demo" type="button" class="btn-secondary">Load Valid Contact</button>
             <button id="btn-cop-poison-demo" type="button" class="btn-secondary">Load Spoofed Lookalike</button>
           </div>
-          <div id="cop-result" class="result-box"></div>
+          <div id="cop-result" class="result-box" role="status" aria-live="polite">
+            <p class="result-placeholder">Submit a payee verification check to inspect the identity commitment result.</p>
+          </div>
         </div>
 
         <div class="card">
           <h3>Register Payee Commitment</h3>
-          <label>Payee Address
-            <input id="reg-address" type="text" placeholder="0x..." autocomplete="off">
-          </label>
-          <label>Legal / Display Name
-            <input id="reg-name" type="text" placeholder="Acme Vendor Inc" autocomplete="off">
-          </label>
-          <label>Salt
-            <input id="reg-salt" type="text" value="qday-2026" autocomplete="off">
-          </label>
+          <div class="field">
+            <label for="reg-address">Payee Address</label>
+            <input id="reg-address" type="text" placeholder="0x..." autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="reg-name">Legal / Display Name</label>
+            <input id="reg-name" type="text" placeholder="Payee legal name" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="reg-salt">Salt</label>
+            <input id="reg-salt" type="text" value="qday-2026" autocomplete="off" spellcheck="false">
+          </div>
           <div class="actions">
             <button id="btn-cop-register" type="button" class="btn-primary">Register in SoA Directory</button>
             <button id="btn-tx-register" type="button" class="btn-secondary">Register On-Chain (MetaMask)</button>
           </div>
-          <div id="reg-result" class="result-box"></div>
+          <div id="reg-result" class="result-box" role="status" aria-live="polite">
+            <p class="result-placeholder">Register a payee off-chain in the SoA directory or prepare on-chain commitment calldata.</p>
+          </div>
         </div>
       </div>
 
       <div class="card mt-1">
-        <h3>On-Chain tUSD8 Guarded Escrow Settlement (MetaMask &rarr; Aevum Testnet 44005)</h3>
+        <h3>On-Chain tUSD8 Guarded Escrow Settlement (Aevum Testnet 44005)</h3>
         <div class="grid-3">
-          <label>Amount (tUSD8 micro-units, 6 dec)
-            <input id="tx-amount" type="number" value="1000000" min="1">
-          </label>
-          <label>Escrow Expiry (seconds from now)
-            <input id="tx-expiry-offset" type="number" value="3600" min="60">
-          </label>
-          <label>Action Flow
-            <input type="text" value="Approve tUSD8 -> Lock CoP Escrow" readonly>
-          </label>
+          <div class="field">
+            <label for="tx-amount">Amount (tUSD8 micro-units, 6 dec)</label>
+            <input id="tx-amount" type="number" inputmode="numeric" value="1000000" min="1">
+          </div>
+          <div class="field">
+            <label for="tx-expiry-offset">Escrow Expiry (seconds from now)</label>
+            <input id="tx-expiry-offset" type="number" inputmode="numeric" value="3600" min="60">
+          </div>
+          <div class="field">
+            <label for="tx-flow-readonly">Action Flow</label>
+            <input id="tx-flow-readonly" type="text" value="Approve -> Lock Escrow" readonly>
+          </div>
         </div>
         <div class="actions">
           <button id="btn-tx-approve" type="button" class="btn-secondary">1. Approve tUSD8</button>
           <button id="btn-tx-escrow" type="button" class="btn-primary">2. Create CoP-Guarded Escrow</button>
         </div>
-        <div id="tx-result" class="result-box"></div>
+        <div id="tx-result" class="result-box" role="status" aria-live="polite">
+          <p class="result-placeholder">Approve tUSD8 or prepare a CoP-guarded escrow transaction to inspect calldata or transaction hash.</p>
+        </div>
       </div>
     </section>
 
-    <section id="panel-vesting" class="panel">
+    <section id="panel-vesting" class="panel" role="tabpanel" aria-labelledby="tab-vesting" hidden>
       <h2>Deterministic Cliff &amp; Linear Streaming Payroll (tUSD8)</h2>
-      <p class="subtitle">Branchless fixed-point micro-unit simulation (6 decimals, zero floating point, conservation invariant guaranteed).</p>
+      <p class="subtitle">Branchless fixed-point micro-unit simulation (6 decimals, zero floating point, conservation invariant preserved).</p>
 
       <div class="card">
         <div class="grid-2">
-          <label>Recipient Address (Verified Payee)
-            <input id="vest-recipient" type="text" value="0x12345678000000000000000000000000abcdef12" autocomplete="off">
-          </label>
-          <label>Expected Payee Name
+          <div class="field">
+            <label for="vest-recipient">Recipient Address (Verified Payee)</label>
+            <input id="vest-recipient" type="text" value="0x12345678000000000000000000000000abcdef12" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="vest-payee-name">Expected Payee Name</label>
             <input id="vest-payee-name" type="text" value="Alice Treasury Ltd" autocomplete="off">
-          </label>
+          </div>
         </div>
         <div class="grid-3">
-          <label>Total tUSD8 (micro-units)
-            <input id="vest-total" type="number" value="10000000" min="1">
-          </label>
-          <label>Start Timestamp (s)
-            <input id="vest-start" type="number" value="1000" min="0">
-          </label>
-          <label>Cliff Timestamp (s)
-            <input id="vest-cliff" type="number" value="1250" min="0">
-          </label>
-          <label>End Timestamp (s)
-            <input id="vest-end" type="number" value="2000" min="1">
-          </label>
-          <label>Evaluation Time (s)
-            <input id="vest-now" type="number" value="1500" min="0">
-          </label>
-          <label>Already Claimed (micro-units)
-            <input id="vest-claimed" type="number" value="0" min="0">
-          </label>
+          <div class="field">
+            <label for="vest-total">Total tUSD8 (micro-units)</label>
+            <input id="vest-total" type="number" inputmode="numeric" value="10000000" min="1">
+          </div>
+          <div class="field">
+            <label for="vest-start">Start Timestamp (s)</label>
+            <input id="vest-start" type="number" inputmode="numeric" value="1000" min="0">
+          </div>
+          <div class="field">
+            <label for="vest-cliff">Cliff Timestamp (s)</label>
+            <input id="vest-cliff" type="number" inputmode="numeric" value="1250" min="0">
+          </div>
+          <div class="field">
+            <label for="vest-end">End Timestamp (s)</label>
+            <input id="vest-end" type="number" inputmode="numeric" value="2000" min="1">
+          </div>
+          <div class="field">
+            <label for="vest-now">Evaluation Time (s)</label>
+            <input id="vest-now" type="number" inputmode="numeric" value="1500" min="0">
+          </div>
+          <div class="field">
+            <label for="vest-claimed">Already Claimed (micro-units)</label>
+            <input id="vest-claimed" type="number" inputmode="numeric" value="0" min="0">
+          </div>
         </div>
         <div class="actions">
           <button id="btn-vest-sim" type="button" class="btn-primary">Simulate Vesting</button>
           <button id="btn-tx-stream" type="button" class="btn-secondary">Create Stream On-Chain (MetaMask)</button>
         </div>
-        <div id="vest-result" class="result-box"></div>
+        <div id="vest-result" class="result-box" role="status" aria-live="polite">
+          <p class="result-placeholder">Run a deterministic vesting simulation or prepare on-chain stream creation calldata.</p>
+        </div>
       </div>
     </section>
 
-    <section id="panel-batch" class="panel">
+    <section id="panel-batch" class="panel" role="tabpanel" aria-labelledby="tab-batch" hidden>
       <h2>Hardware-Adaptive Parallel Batch Payroll Verification</h2>
       <p class="subtitle">Runs Structure-of-Arrays verification across cache-padded worker slices before atomic on-chain settlement.</p>
 
       <div class="card">
-        <label>Per-Transaction Cap (micro-units)
-          <input id="batch-cap" type="number" value="2000000" min="1">
-        </label>
-        <label>Batch Manifest (JSON array of rows)
-          <textarea id="batch-json" rows="7">[
+        <div class="field">
+          <label for="batch-cap">Per-Transaction Cap (micro-units)</label>
+          <input id="batch-cap" type="number" inputmode="numeric" value="2000000" min="1">
+        </div>
+        <div class="field">
+          <label for="batch-json">Batch Manifest (JSON array of rows)</label>
+          <textarea id="batch-json" rows="7" spellcheck="false">[
   {"address": "0x12345678000000000000000000000000abcdef12", "payee_name": "Alice Treasury Ltd", "micro_units": 500000},
   {"address": "0x22223333000000000000000000000000deadbeef", "payee_name": "Bob Engineering Payroll", "micro_units": 1200000},
   {"address": "0x12345678ffffffffffffffffffffffffabcdef12", "payee_name": "Alice Treasury Ltd", "micro_units": 500000}
 ]</textarea>
-        </label>
+        </div>
         <div class="actions">
           <button id="btn-batch-verify" type="button" class="btn-primary">Verify Batch (Adaptive SoA)</button>
           <button id="btn-batch-clean-demo" type="button" class="btn-secondary">Load Clean Valid Batch</button>
           <button id="btn-tx-batch" type="button" class="btn-secondary">Execute Atomic Batch On-Chain (MetaMask)</button>
         </div>
-        <div id="batch-result" class="result-box"></div>
+        <div id="batch-result" class="result-box" role="status" aria-live="polite">
+          <p class="result-placeholder">Verify the JSON manifest against the SoA directory or prepare atomic batch calldata.</p>
+        </div>
       </div>
     </section>
   </main>
+
+  <footer class="footer">
+    <span>AevumCoP | QDay Aevum Builder Challenge #1 (Chain ID 44005, tUSD8)</span>
+    <a href="https://github.com/Seintian/qday-aevum" target="_blank" rel="noopener noreferrer">Source repository</a>
+  </footer>
 
   <script src="/app.js"></script>
 </body>
